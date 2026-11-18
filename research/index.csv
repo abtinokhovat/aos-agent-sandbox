@@ -1,0 +1,80 @@
+file,title,year,folder,relevance,venue,topics,arxiv,status
+core/2024_Isolategpt_2403.04960.pdf,Isolategpt: An execution isolation architecture for llm-based agentic systems,2024,core,3,arXiv preprint,"Isolation runtime, Privilege control",2403.04960,ok
+related/2024_Redcode_2411.07781.pdf,Redcode: Risky code execution and generation benchmark for code agents,2024,related,2,NeurIPS 2024 (Datasets & Benchmarks),"Benchmark, Coding agents, Attacks & escape",2411.07781,ok
+core/2025_AgentSight_2508.02736.pdf,AgentSight: System-Level Observability for AI Agents Using eBPF,2025,core,3,SOSP 2025 workshop (per S2),"Runtime monitoring, Agent OS",2508.02736,ok
+core/2026_Quantifying-Frontier-Llm-Capabilities_2603.02277.pdf,Quantifying frontier llm capabilities for container sandbox escape,2026,core,3,arXiv preprint,"Attacks & escape, Isolation runtime, Benchmark",2603.02277,ok
+core/2026_AgentCgroup_2602.09345.pdf,AgentCgroup: Understanding and Controlling OS Resources of AI Agents,2026,core,3,arXiv preprint,"Agent OS, Sandbox performance",2602.09345,ok
+core/2026_Crab_2604.28138.pdf,Crab: A Semantics-Aware Checkpoint/Restore Runtime for Agent Sandboxes,2026,core,3,arXiv preprint,"Checkpoint/rollback, Isolation runtime, Sandbox performance",2604.28138,ok
+core/2026_DeltaBox_2605.22781.pdf,DeltaBox: Scaling Stateful AI Agents with Millisecond-Level Sandbox Checkpoint/Rollback,2026,core,3,arXiv preprint,"Checkpoint/rollback, Sandbox performance, Isolation runtime",2605.22781,copied
+core/2026_ActPlane_2606.25189.pdf,ActPlane: Programmable OS-level policy enforcement for agent harnesses,2026,core,3,arXiv preprint,"Agent OS, Runtime monitoring, Coding agents",2606.25189,copied
+core/2026_AgentRewind_2608.14380.pdf,AgentRewind: Recoverable execution for long-horizon LLM agents,2026,core,3,arXiv preprint,Checkpoint/rollback,2608.14380,ok
+core/2025_AgentBay_2512.04367.pdf,AgentBay: A Hybrid Interaction Sandbox for Seamless Human-AI Intervention in Agentic Systems,2025,core,3,arXiv preprint,"Isolation runtime, Computer-use",2512.04367,ok
+core/2025_Fault-Tolerant-Sandboxing-AI-Coding_2512.12806.pdf,Fault-Tolerant Sandboxing for AI Coding Agents: A Transactional Approach to Safe Autonomous Execution,2025,core,3,arXiv preprint,"Checkpoint/rollback, Coding agents, Isolation runtime",2512.12806,ok
+core/2026_When-The-Agent-Is-The-Adversary_2604.23425.pdf,When the Agent Is the Adversary: Architectural Requirements for Agentic AI Containment After the April 2026 Frontier Model Escape,2026,core,3,arXiv preprint,"AI control, Attacks & escape",2604.23425,copied
+related/2026_AI-Agent-Execution-Environment-Safeguard_2604.19657.pdf,An AI agent execution environment to safeguard user data,2026,related,2,arXiv preprint,"Isolation runtime, Privilege control",2604.19657,ok
+related/2026_Beyond-Static-Sandboxing_2604.11839.pdf,Beyond Static Sandboxing: Learned Capability Governance for Autonomous AI Agents,2026,related,2,arXiv preprint,"Privilege control, AI control",2604.11839,ok
+core/2026_Sandlock_2605.26298.pdf,Sandlock: Confining AI Agent Code with Unprivileged Linux Primitives,2026,core,3,arXiv preprint,"Isolation runtime, Privilege control, Coding agents",2605.26298,ok
+core/2026_Balkanization-Execution-Security-Research-AI_2607.05743.pdf,"The Balkanization of Execution -Security Research for AI Coding Agents: Isolation , Access Control, and Time-of-Check-to-Time-of-Use Vulnerabilities",2026,core,3,arXiv preprint,"Survey/SoK, Coding agents, Isolation runtime",2607.05743,ok
+core/2026_Towards-Agent-Operating-System-Lessons_2607.25076.pdf,Towards an Agent Operating System -Lessons from Classical and Cloud OS,2026,core,3,arXiv preprint,Agent OS,2607.25076,ok
+core/2026_DeepSeek-Elastic-Compute-DSec_2609.22978.pdf,DeepSeek Elastic Compute (DSec): A Sandbox Infrastructure for Effective Agentic Training at Scale,2026,core,3,arXiv preprint,"Isolation runtime, Sandbox performance, RL environments",2609.22978,ok
+core/2026_Permission-Denied_2608.02670.pdf,Permission Denied: Policy-Graded Evaluation of Coding Agents in Hardened Environments,2026,core,3,arXiv preprint,"Benchmark, Privilege control, Coding agents",2608.02670,ok
+core/2026_Safe-Resume-Breaking-Execution-Continuity_2608.29381.pdf,Safe to resume? breaking execution continuity of agent execution via rollback,2026,core,3,arXiv preprint,"Checkpoint/rollback, Attacks & escape",2608.29381,ok
+core/2026_Agent-Warden_2609.38245.pdf,Agent-Warden: eBPF-based kernel-native process-file provenance tracking for LLM agents,2026,core,3,arXiv preprint,"Runtime monitoring, Agent OS",2609.38245,ok
+core/2026_AgenticOS_2606.21129.pdf,AgenticOS: An Intent-Oriented Secure Operating System Architecture for Autonomous AI Agents,2026,core,3,arXiv preprint,"Agent OS, Privilege control, Prompt injection",2606.21129,copied
+,Don't Let AI Agents YOLO Your Files: Information and Control in Agent-Native Filesystems,2026,core,3,ACM conference proceedings 2026,"Checkpoint/rollback, Agent OS",,missing
+core/2026_Externalization-Barriers_AgenticOS26.pdf,Externalization Barriers: An OS Abstraction for Untrusted Agent Exploration,2026,core,3,OS Design for AI Agents Workshop 2026,"Agent OS, Checkpoint/rollback",,copied
+related/2026_Isolation-First-Class-Principle-LLM_2607.12406.pdf,"Isolation as a First-Class Principle for LLM-Agent System Safety: Concepts, Taxonomy, Challenges and Future Directions",2026,related,2,Findings of EMNLP 2026,"Survey/SoK, Isolation runtime",2607.12406,ok
+core/2026_When-The-Agent-Becomes-The-Kernel_2609.23700.pdf,When the Agent Becomes the Kernel: A Systematization of Security on the Path to AI -Native Operating Systems,2026,core,3,arXiv preprint,"Survey/SoK, Agent OS",2609.23700,ok
+,A Secure Mechanism for Nested GPU Containers in AI Developer Sandboxes,2026,core,3,IEEE Conf. on Cloud Computing & Big Data 2026,Isolation runtime,,missing
+core/2026_Agate_AgenticOS26.pdf,Agate: Capability Microkernels as a Natural Substrate for AI Agents,2026,core,3,AgenticOS Workshop @ SOSP 2026,"Agent OS, Privilege control",,copied
+core/2026_AgenTEE_2604.18231.pdf,AgenTEE: Confidential LLM Agent Execution on Edge Devices,2026,core,3,arXiv preprint,Isolation runtime,2604.18231,ok
+core/2026_Agent-Guard_nonarxiv.pdf,Agent Guard: Kernel-Enforced Damage Boundaries for AI Agents via Human-Authorized Contracts,2026,core,3,Research Square preprint,"Agent OS, Privilege control, Runtime monitoring",,copied
+core/2026_Agent-libOS_2606.03895.pdf,Agent libOS: A Runtime Substrate for Capability-Controlled Self-Evolving LLM Agents,2026,core,3,arXiv preprint,"Agent OS, Privilege control",2606.03895,ok
+related/2026_Agentic-AI-Containment-Architecture-Security_2608.26108.pdf,Agentic AI Containment Architecture for Security Hardening,2026,related,2,arXiv preprint,AI control,2608.26108,copied
+core/2026_Aletheia_2609.39678.pdf,Aletheia: Permission-Minimality Testing for Coding-Agent Rules,2026,core,3,arXiv preprint,"Privilege control, Coding agents",2609.39678,ok
+,Beyond One and Done: Agent Breakouts and Continuous Security for Agentic AI Systems,,core,3,ResearchGate preprint,"Attacks & escape, Isolation runtime",,missing
+related/2026_CIBER_2602.19547.pdf,CIBER: A Comprehensive Benchmark for Security Evaluation of Code Interpreter Agents,2026,related,2,arXiv preprint,"Benchmark, Coding agents, Prompt injection",2602.19547,ok
+core/2026_CUA-Sandbox_2609.32750.pdf,CUA-Sandbox: Efficient Environments for Computer-Use Agent Reinforcement Learning,2026,core,3,arXiv preprint,"RL environments, Computer-use, Sandbox performance",2609.32750,ok
+core/2026_Connection-Escrow_2610.26501.pdf,Connection Escrow: Holding AI-Agent Pod Egress in the Kernel Until an Isolated Verifier Rules,2026,core,3,arXiv preprint,"Runtime monitoring, Agent OS",2610.26501,ok
+core/2026_ContractWarden_2609.38248.pdf,ContractWarden: Kernel-Enforced Damage Boundaries for AI Agents via Human-Authorized Contracts,2026,core,3,arXiv preprint,"Agent OS, Privilege control, Runtime monitoring",2609.38248,ok
+,Do Not Let Sandboxes Sit Idle: Cross- Agent Sandbox Re-allocation for LLM Agents,2026,core,3,Intl. Symp. on Advanced … (Springer LNCS) 2026,"Sandbox performance, Isolation runtime",,missing
+core/2026_Grimlock_2605.27488.pdf,Grimlock: Guarding High-Agency Systems with eBPF and Attested Channels,2026,core,3,arXiv preprint,"Runtime monitoring, Agent OS",2605.27488,ok
+core/2026_Hard-Stop_2609.29808.pdf,Hard Stop : Kernel-Level Preemption and Containment for Rogue Agentic Execution,2026,core,3,arXiv preprint,"Agent OS, AI control",2609.29808,ok
+core/2026_Isolation-Quantifiable-Resource-Modern_nonarxiv.pdf,Isolation as a Quantifiable Resource in Modern Lightweight Virtualization,2026,core,3,PhD thesis,"Isolation runtime, Sandbox performance",,copied
+core/2026_Isolation-In-The-Age-Of-Agents_AgenticOS26.pdf,Isolation in the Age of Agents,2026,core,3,AgenticOS Workshop @ SOSP 2026,Isolation runtime,,copied
+related/2026_KNOX_2610.27543.pdf,KNOX: Hardware-assisted Regulatory Sandbox for Generative Models,2026,related,2,arXiv preprint,Isolation runtime,2610.27543,ok
+core/2026_Kairos_2610.18457.pdf,Kairos: Transactional Security Enforcement at the System Boundary for LLM Agents,2026,core,3,arXiv preprint,"Runtime monitoring, Checkpoint/rollback",2610.18457,ok
+core/2026_Kronos_nonarxiv.pdf,Kronos: The Architecture of a Multi-Tenant WebAssembly Runtime,2026,core,3,Tech report (johncabrahams.com),"Isolation runtime, Sandbox performance",,copied
+core/2026_MCP-SandboxScan_2601.01241.pdf,MCP-SandboxScan: WASM-based Secure Execution and Runtime Analysis for MCP Tools,2026,core,3,arXiv preprint,"MCP & tools, Isolation runtime",2601.01241,ok
+core/2024_MVVM_2410.15894.pdf,"MVVM: Deploy Your AI Agents-Securely, Efficiently, Everywhere",2024,core,3,arXiv preprint,"Isolation runtime, Sandbox performance",2410.15894,ok
+core/2026_Memory-Compression-High-Fanout-Agent_2609.11294.pdf,Memory Compression for High-Fanout Agent Sandboxes,2026,core,3,arXiv preprint,"Sandbox performance, Isolation runtime",2609.11294,ok
+core/2024_Multi-Programming-Language-Sandbox-LLMs_2410.23074.pdf,Multi-Programming Language Sandbox for LLMs,2024,core,3,arXiv preprint,"Isolation runtime, Coding agents",2410.23074,ok
+core/2026_Names-Are-Not-Objects_2610.14488.pdf,Names Are Not Objects: Object-Bound Confinement for Compromised AI Coding Agents,2026,core,3,arXiv preprint,"Privilege control, Coding agents",2610.14488,ok
+,NitroBox: Lightning-Fast Sandbox for Large-Scale RL Training,,core,3,Agents in the Wild Workshop,"Sandbox performance, RL environments, Isolation runtime",,missing
+core/2026_Effectiveness-Kernel-Level-Evidence-Agent_2609.28915.pdf,On the Effectiveness of Kernel-Level Evidence for Agent Security,2026,core,3,arXiv preprint,"Runtime monitoring, Agent OS",2609.28915,ok
+core/2026_ParaCell_2605.20906.pdf,ParaCell: Paravirtualized Secure Containers with Lightweight Intra-Container Isolation and Intent-Driven Memory Management,2026,core,3,arXiv preprint,Isolation runtime,2605.20906,ok
+core/2026_Planarian_2609.35366.pdf,Planarian: Managing Agent State with Statepoints,2026,core,3,arXiv preprint,Checkpoint/rollback,2609.35366,ok
+core/2026_Quine_2603.18030.pdf,Quine: Realizing LLM Agents as Native POSIX Processes,2026,core,3,arXiv preprint,Agent OS,2603.18030,ok
+,Runtime Protection Practice for LLM Agent Security: An On-Demand Behavioral Sandbox Approach,2026,core,3,IEEE Intl. Symp. on Advances in … 2026,"Isolation runtime, Runtime monitoring",,missing
+core/2026_Sandman_2610.39711.pdf,Sandman: Building and Operating Sandboxes for Agentic Reinforcement Learning on Shared Kubernetes,2026,core,3,arXiv preprint,"RL environments, Isolation runtime, Sandbox performance",2610.39711,ok
+core/2026_Securing-Agentic-AI-OS-Level_AgenticOS26.pdf,Securing Agentic AI with OS-Level Intent-Driven Capabilities,2026,core,3,AgenticOS Workshop @ SOSP 2026,"Agent OS, Privilege control",,copied
+core/2026_SideKernel_2610.02456.pdf,SideKernel: A Usable microVM Sandbox for AI Coding Agents on macOS,2026,core,3,arXiv preprint,"Isolation runtime, Coding agents",2610.02456,ok
+core/2026_SpecBox_2607.23933.pdf,SpecBox: Speculative Sandbox Scheduling for Efficient LLM Agent Serving,2026,core,3,arXiv preprint,"Sandbox performance, Isolation runtime",2607.23933,copied
+core/2026_StateFork_2609.38648.pdf,StateFork: Branchable Infrastructure for Agent Exploration,2026,core,3,arXiv preprint,Checkpoint/rollback,2609.38648,ok
+core/2026_TClone_2605.17320.pdf,TClone: Low-Latency Forking of Live GUI Environments for Computer-Use Agents,2026,core,3,arXiv preprint,"Checkpoint/rollback, Computer-use, Sandbox performance",2605.17320,ok
+core/2026_The-Abstractions-Are-Slipping_AgenticOS26.pdf,The Abstractions Are Slipping: Four OS Mismatches in the Agent Era,2026,core,3,AgenticOS Workshop @ SOSP 2026,Agent OS,,copied
+core/2026_Tide_2609.40082.pdf,Tide: Reclaiming Phased Memory in Agent MicroVMs,2026,core,3,arXiv preprint,"Sandbox performance, Isolation runtime",2609.40082,ok
+core/2026_Toward-Securing-AI-Agents-Like_2605.14932.pdf,Toward Securing AI Agents Like Operating Systems,2026,core,3,arXiv preprint,Agent OS,2605.14932,ok
+core/2025_Toward-Systems-Foundations-Agentic_2510.05556.pdf,Toward Systems Foundations for Agentic Exploration,2025,core,3,arXiv preprint,"Checkpoint/rollback, Sandbox performance",2510.05556,ok
+core/2026_Towards-Sandboxing-Untrusted-Agents-Userspace_nonarxiv.pdf,Towards Sandboxing Untrusted Agents in Userspace,2026,core,3,Tech report (penberg.org),"Isolation runtime, Agent OS",,copied
+core/2026_Tracekit-Box_2610.38458.pdf,Tracekit Box: Running AI Agents in Micro-VMs Where Every Way Out Is Decided and Signed,2026,core,3,arXiv preprint,"Isolation runtime, Runtime monitoring",2610.38458,ok
+core/2025_ceLLMate_2512.12594.pdf,ceLLMate: Sandboxing Browser AI Agents,2025,core,3,arXiv preprint,"Isolation runtime, Computer-use",2512.12594,ok
+core/2026_Rollout-Infrastructure-Tax-Coding-Agent_2607.01415.pdf,The Rollout Infrastructure Tax in Coding-Agent Reinforcement Learning,2026,core,3,,,2607.01415,ok
+related/2026_From-LLM-Inference-To-Agentic-Workloads_2608.15127.pdf,From LLM Inference to Agentic Workloads: Characterization and Implications for Serving Systems,2026,related,2,,,2608.15127,ok
+related/2025_TrEnv-X_2509.09525.pdf,TrEnv-X: Transparently Share Serverless Execution Environments Across Different Functions and Nodes,2025,related,2,,,2509.09525,ok
+related/2026_Rethinking-AI-Cloud-Infrastructure-Agentic_2607.29069.pdf,Rethinking AI Cloud Infrastructure for Agentic Serving Systems with the Aries Experimentation Framework,2026,related,2,,,2607.29069,ok
+core/2026_ACRFence_2603.20625.pdf,ACRFence: Preventing Semantic Rollback Attacks in Agent Checkpoint-Restore,2026,core,3,,,2603.20625,ok
+related/2026_Isolation-Failure-From-Shared-Storage_2607.17518.pdf,Isolation Failure From Shared Storage: Page-Cache SCA Leakage Across Containers and VMs,2026,related,related,,,2607.17518,ok
+related/2026_Containing-The-Autonomous-Operator_2610.02861.pdf,Containing the Autonomous Operator: Securing AI Agents on Kubernetes,2026,related,related,,,2610.02861,ok
+core/2026_Characterizing-Provisioning-Environment_nonarxiv.pdf,Characterizing and Provisioning the Environment Bubble in Agentic-RL LLM Rollout,2026,core,3,,,,copied
+related/2026_AgentPProf_AgenticOS26.pdf,AgentPProf: Semantic Profiler for AI Agents,2026,related,related,,,,copied
