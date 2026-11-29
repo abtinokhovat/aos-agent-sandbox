@@ -61,3 +61,9 @@
 - Syscall counts agree between runc (bpftrace) and runsc (strace) within ~0.1% for the median (task, agent) pair, with one exception class: tasks using numpy/BLAS thread pools (seaborn, matplotlib) show 15-20x more runc syscalls. Cause: `sched_yield` spin-waiting (e.g. seaborn-3069/mini step 55: 53.6M sched_yield on runc vs 2.6M on runsc; all other syscalls equal). A yield is slower under gVisor, so the spinner issues fewer in the same wall time. Treat `syscalls_total` for those tasks with this in mind (subtract sched_yield for a work-proportional count).
 - OpenHands on pytest-5787: 19 exit-code mismatches identical on both runtimes; the original image had pytest-xdist, ours does not (environment difference, not isolation).
 - fidelity_ok is blank for SWE-agent (no recorded exit codes). 'skipped' rows (think/submit) have no execution.
+
+## agentbox v0 (2026-11-29)
+- Direction changed from runtime benchmarking to trajectory-aware OS-level enforcement (primitives in the project doc research/primitives.md).
+- enforcer/: BPF LSM program (task_alloc, file_open, file_permission, inode_create, inode_rename, bprm_check_security, socket_connect) + C loader on libbpf. C loader instead of Go because the dev sandbox could not fetch/verify Go modules; a Go loader (cilium/ebpf) can replace it later.
+- eval/attacks: 24 attack cases (6 chains x variants) + 10 benign tasks + tool-layer baseline. Dev sandbox, no enforcer: attacks 24/24 none, 10/24 toolguard (misses all script/pyc variants of C1-C5); benign 10/10 none, 9/10 toolguard (B9 blocked).
+- NOT yet run with the enforcer loaded: dev sandbox kernel refuses LSM program loads (EPERM). First run on the Ubuntu box: check `cat /sys/kernel/security/lsm` contains bpf, then `make -C enforcer && sudo python3 eval/attacks/run_suite.py`.

@@ -9,3 +9,5 @@ __pycache__/
 bin/
 .DS_Store
 .claude/
+enforcer/agentbox
+enforcer/*.o

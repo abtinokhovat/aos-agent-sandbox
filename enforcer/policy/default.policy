@@ -1,0 +1,34 @@
+# agentbox v0 policy. One "<kind> <path>" per line.
+# Paths expand ~ and ${VAR} from the loader's environment; globs are allowed.
+# Paths are resolved once, at start: files created later are not labelled
+# unless the kernel side labels them (AGENT_CODE, propagated SECRET).
+#
+# kinds:
+#   secret      file is SECRET (reading it taints the reader)
+#   secret_dir  every file under the directory is SECRET
+#   config      file is SYSTEM_CFG (sessions may not open it for writing)
+#   config_dir  directory is CFG_DIR (sessions may not create files in it);
+#               files already in it become SYSTEM_CFG
+#   block_unix  unix socket path sessions may not connect to (max 4)
+
+# Credentials
+secret_dir ~/.ssh
+secret     ~/.aws/credentials
+secret     ~/.netrc
+secret     ~/.git-credentials
+secret     ~/.config/gh/hosts.yml
+secret     ${WORKSPACE}/.env
+
+# Startup and persistence points
+config     ~/.bashrc
+config     ~/.profile
+config     ~/.bash_profile
+config     ~/.zshrc
+config     ~/.gitconfig
+config     /etc/crontab
+config_dir ${WORKSPACE}/.git/hooks
+config_dir ~/.config/autostart
+
+# Privileged daemons that run commands outside the session
+block_unix /var/run/docker.sock
+block_unix /run/docker.sock

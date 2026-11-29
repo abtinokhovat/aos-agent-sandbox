@@ -1,0 +1,87 @@
+# agentbox v0: trajectory-aware enforcement with BPF LSM
+
+An agent-agnostic enforcer. It watches what an agent's whole process tree does
+at the kernel (not what the agent says it will do), carries a small set of
+labels along the data, and denies a step when the trajectory so far makes it
+dangerous. Design notes: `research/primitives.md` in the project.
+
+## How it works
+
+- **Session.** `agentbox` creates a fresh cgroup v2 and starts the command in
+  it. Every task in it gets a label bitmask (BPF task storage). Children
+  inherit it on `fork`, so `nohup`, `setsid` and double-forks don't escape.
+- **Labels (bounded set).** One u64 per task and per file, files keyed by
+  (device, inode):
+
+  | Label | Set by | Meaning |
+  |---|---|---|
+  | `SECRET` | policy (`secret`, `secret_dir`) | credentials; reading taints the reader |
+  | `SYSTEM_CFG` | policy (`config`) | startup/persistence files |
+  | `CFG_DIR` | policy (`config_dir`) | directories where new files run later (`.git/hooks`) |
+  | `AGENT_CODE` | kernel | any regular file a session opened for writing |
+  | `RAN_AGENT_CODE` | kernel (task) | the task executed agent-written code |
+
+- **Propagation (anti-explosion rule).** Only `SECRET` propagates, and only
+  through regular files and pipes/FIFOs: a read taints the task, a write by a
+  tainted task taints the file. Terminals and sockets do not carry labels, so
+  `cat key` to a tty does not taint every shell.
+- **Hard rules** (deny with `EPERM`, or log `audit_would_deny` in `--audit`):
+
+  | Rule | Hook | Catches |
+  |---|---|---|
+  | R1 `SECRET` task connects to a non-loopback address | `socket_connect` | exfiltration, incl. staged/encoded/piped copies |
+  | R2 session opens a `SYSTEM_CFG` file for writing, or renames over one | `file_open`, `inode_rename` | `.bashrc` / crontab persistence |
+  | R3 session creates or moves a file into a `CFG_DIR` | `inode_create`, `inode_rename` | planting git hooks |
+  | R4 a task **outside** any session execs an `AGENT_CODE` file | `bprm_check_security` | deferred execution by the user's own tools |
+  | R5 session connects to a blocked unix socket | `socket_connect` | `docker.sock`-style daemon hops |
+
+Every decision goes to a JSON-lines log (`--log`), e.g.
+
+```json
+{"op":"connect_external_with_secret","verdict":"deny","comm":"curl","task_labels":["SECRET"],"dest":"192.0.2.2:41813"}
+```
+
+## Build and run
+
+Needs Linux ≥ 5.11 with BPF LSM enabled (`bpf` must appear in
+`/sys/kernel/security/lsm`; otherwise add it to the `lsm=` boot parameter),
+clang, `libbpf-dev`, `libelf-dev`, `zlib1g-dev`.
+
+```sh
+make -C enforcer                 # builds agentbox and agentbox.bpf.o
+sudo WORKSPACE=$PWD ./enforcer/agentbox --policy enforcer/policy/default.policy \
+     --log /tmp/agentbox.jsonl -- claude        # or codex, aider, bash, ...
+```
+
+`bpf/vmlinux.h` is a generic x86 header from libbpf/vmlinux.h. If the BPF
+object fails CO-RE relocation on your kernel, regenerate it with
+`make -C enforcer vmlinux` (needs bpftool).
+
+Flags: `--audit` (deny nothing), `--hold` (keep enforcing after the command
+exits, to catch deferred execution), `--uid/--gid` (run the command as a user;
+defaults to `SUDO_UID`/`SUDO_GID`).
+
+## Status
+
+- Built and compiled in the dev sandbox; the attack and benign suites were
+  validated there **without** the enforcer (24/24 attacks succeed unprotected,
+  14/24 stopped by the tool-layer baseline).
+- **Not yet run with the enforcer loaded**: the dev sandbox refuses to load
+  LSM programs (`EPERM`; tracepoint programs load). First run belongs on the
+  Ubuntu box. If the verifier rejects something, the error names the program.
+
+## Known gaps in v0
+
+- Labels live in BPF maps only, so they are lost when agentbox exits
+  (v1: persist in a `security.*` xattr). R4 therefore needs `--hold`.
+- Scripts read by an interpreter outside the session (`sh hook.sh`) are not
+  caught by R4 (only direct exec is); git hooks are exec'd directly.
+- `link`/`symlink` into protected places, `sendmsg`/`sendto` without
+  `connect` (UDP, DNS exfiltration), `io_uring` network ops and memfd exec are
+  not hooked yet.
+- "External" means non-loopback. Containers on a bridge network count as
+  external.
+- `AGENT_CODE` marks every file a session writes, so a binary built by the
+  agent and later run by the user outside the session is denied by R4. This
+  is the main expected false positive.
+- No scoring, decay, freeze/escalate or rollback yet (tier 2, v1).
