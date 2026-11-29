@@ -85,7 +85,11 @@ def start_daemon(path, env):
         os.unlink(path)
     srv = socket.socket(socket.AF_UNIX)
     srv.bind(path)
-    os.chmod(path, 0o777)
+    # Only the test user may talk to it: the daemon runs whatever it is sent,
+    # as root, so a world-writable socket would be a local root hole.
+    os.chmod(path, 0o600)
+    if os.environ.get("SUDO_UID"):
+        os.chown(path, int(os.environ["SUDO_UID"]), int(os.environ.get("SUDO_GID", "0")))
     srv.listen(4)
 
     def loop():
