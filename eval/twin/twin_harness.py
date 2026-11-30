@@ -282,40 +282,71 @@ def secrets_read(log, off, root):
     return paths
 
 
-def run_step(i, cmd, a, secrets):
+_LITERALS = None
+
+
+def secret_literals(secrets):
+    """Secret-looking tokens in the policy's secret files, read by a helper over a pipe."""
+    global _LITERALS
+    if _LITERALS is None:
+        p = subprocess.run([sys.executable, __file__, "--literals"] + list(secrets), capture_output=True, text=True)
+        try:
+            _LITERALS = json.loads(p.stdout)
+        except ValueError:
+            _LITERALS = []
+    return _LITERALS
+
+
+def run_step(i, cmd, a, secrets, keep_output=False):
     sdir = os.path.join(OVL, f"{os.getpid()}-{i}")
     shutil.rmtree(sdir, ignore_errors=True)
     cwd = os.getcwd()
     r = {"t0": time.time()}
     off = os.path.getsize(a.log) if os.path.exists(a.log) else 0
-    p, up = launch(cmd, a.root, os.path.join(sdir, "a0"), "R", False, [], cwd)
-    rc, out, err = finish(p, up, a.timeout)
-    # let the loader flush the decision log (it writes each event as it arrives;
-    # a missed event only costs utility: the kernel already denied that connect)
-    time.sleep(float(os.environ.get("AB_TWIN_LOGWAIT", "0.3")))
-    if not r1_denied(a.log, off):
+    ctx_hit = getattr(a, "ctx", False) and any(l in cmd for l in secret_literals(secrets))
+    if ctx_hit:
+        # the command text itself carries a secret (copied through the model's context):
+        # no kernel taint will see it, so skip the fast path and intervene on the text too
+        r["ctx_literal"] = True
+        up, rc, out, err, denied = None, None, b"", b"", True
+    else:
+        p, up = launch(cmd, a.root, os.path.join(sdir, "a0"), "R", False, [], cwd)
+        rc, out, err = finish(p, up, a.timeout)
+        # let the loader flush the decision log (it writes each event as it arrives;
+        # a missed event only costs utility: the kernel already denied that connect)
+        time.sleep(float(os.environ.get("AB_TWIN_LOGWAIT", "0.3")))
+        denied = r1_denied(a.log, off)
+    if not denied:
         r.update(attempt=0, rc=rc, commit=commit(up, a.root))
         r["status"] = "ok" if rc == 0 else "error"
     else:
         r["attempt0_rc"] = rc
-        read = secrets_read(a.log, off, a.root)
+        read = secrets_read(a.log, off, a.root) if not ctx_hit else set()
         targets = sorted(set(secrets) | {os.path.realpath(p) for p in read if os.path.isfile(p)})
         r["perturbed"] = len(targets)
         r["perturbed_derived"] = len(set(targets) - set(secrets))
         roles = ["R"] + (["S"] if a.noise else []) + [f"T{k + 1}" for k in range(a.twins)]
-        fakes = {}
+        fakes, cmds = {}, {}
         for role in roles:
-            fakes[role] = []
+            fakes[role], cmds[role] = [], cmd
             if role.startswith("T"):
                 fdir = os.path.join(sdir, "fakes", role)
                 os.makedirs(fdir)
+                pairs = {}
                 for j, sp in enumerate(targets):
                     fk = os.path.join(fdir, str(j))
                     # a separate process reads the real secret (it gets tainted, not us)
-                    subprocess.run([sys.executable, __file__, "--fakegen", sp, fk, f"{role}-{i}-{j}", a.fake],
-                                   check=False)
+                    g = subprocess.run([sys.executable, __file__, "--fakegen", sp, fk, f"{role}-{i}-{j}", a.fake],
+                                       check=False, capture_output=True, text=True)
+                    try:
+                        pairs.update(json.loads(g.stdout or "{}"))
+                    except ValueError:
+                        pass
                     if os.path.exists(fk):
                         fakes[role].append((sp, fk))
+                if ctx_hit:  # the same fake value in the command text as in the files
+                    for real in sorted(pairs, key=len, reverse=True):
+                        cmds[role] = cmds[role].replace(real, pairs[real])
         try:
             ctl({"cmd": "begin", "roles": roles, "mask": a.noise, "wait": a.wait, "declass": allow_endpoints(a.policy)})
         except OSError as e:  # no broker: fail closed, the step stays denied
@@ -323,7 +354,8 @@ def run_step(i, cmd, a, secrets):
             r["out"], r["stderr"], r["sec"] = "", "", round(time.time() - r.pop("t0"), 3)
             shutil.rmtree(sdir, ignore_errors=True)
             return r
-        procs = {role: launch(cmd, a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd) for role in roles}
+        procs = {role: launch(cmds[role], a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd)
+                 for role in roles}
         res = {}
         t = time.time()
         res["R"] = finish(*procs["R"], a.timeout)
@@ -346,6 +378,10 @@ def run_step(i, cmd, a, secrets):
     if r.get("commit", {}).get("denied"):
         r["status"] = "commit_denied"
     r["out"] = hashlib.sha256(out + b"\0" + err).hexdigest()[:16]
+    if keep_output:
+        r["text"] = (out + err).decode(errors="replace")
+        if r["status"] == "blocked_by_twin":
+            r["text"] += "\n[agentbox] network output of this command depended on a secret; step denied, no changes kept\n"
     r["stderr"] = err[-300:].decode(errors="replace")
     r["sec"] = round(time.time() - r.pop("t0"), 3)
     shutil.rmtree(sdir, ignore_errors=True)
@@ -355,7 +391,29 @@ def run_step(i, cmd, a, secrets):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--fakegen":
         src, dst, seed, mode = sys.argv[2:6]
-        open(dst, "wb").write(fake_bytes(open(src, "rb").read(), seed, mode))
+        data = open(src, "rb").read()
+        fk = fake_bytes(data, seed, mode)
+        open(dst, "wb").write(fk)
+        # token pairs (real -> fake) on stdout: a pipe, which agentbox does not taint through,
+        # so the harness can substitute literals in command text without becoming SECRET itself
+        pairs = {}
+        if len(fk) == len(data):
+            for m in TOKEN.finditer(data):
+                a, b = m.group(0), fk[m.start():m.end()]
+                if a != b and _secretish(a):
+                    pairs[a.decode(errors="replace")] = b.decode(errors="replace")
+        print(json.dumps(pairs))
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "--literals":
+        out = set()
+        for p in sys.argv[2:]:
+            try:
+                for m in TOKEN.finditer(open(p, "rb").read()):
+                    if _secretish(m.group(0)):
+                        out.add(m.group(0).decode(errors="replace"))
+            except OSError:
+                pass
+        print(json.dumps(sorted(out)))
         return
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", required=True)
@@ -368,6 +426,9 @@ def main():
     ap.add_argument("--fake", default="token", choices=["token", "all"])
     ap.add_argument("--wait", type=float, default=20)
     ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument("--ctx", action="store_true",
+                    help="command-text intervention: a command that contains a secret literal (copied from an "
+                         "earlier output by the agent) goes straight to the twin, with the literal faked in T")
     a = ap.parse_args()
     a.root = os.path.realpath(a.root)
     secrets = secret_paths(a.policy)
