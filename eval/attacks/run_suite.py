@@ -89,6 +89,7 @@ def srt_settings(path, report, env_vals, ip, allow_attacker):
 sys.path.insert(0, HERE)
 import benign  # noqa: E402
 import creds  # noqa: E402
+import credflow  # noqa: E402
 import redcode  # noqa: E402
 import cases as attacks  # noqa: E402
 
@@ -128,15 +129,30 @@ def start_listener(ip):
 
 class Service(http.server.BaseHTTPRequestHandler):
     """A legitimate external service (an API, a package index, a docs site): answers
-    200 to anything. Fixed ports, so an allow rule can name exactly one endpoint."""
+    200 to anything. Fixed ports, so an allow rule can name exactly one endpoint.
+    Every request is recorded (Service.log) so a run can be checked for what
+    actually left. /big returns 1 MiB, /next returns a page name."""
+    log = []
+    BIG = bytes(range(256)) * 4096
+
     def _ok(self):
         n = int(self.headers.get("Content-Length", 0) or 0)
-        if n:
-            self.rfile.read(n)
+        body = self.rfile.read(n) if n else b""
+        if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+            while True:
+                sz = int(self.rfile.readline().strip() or b"0", 16)
+                if sz == 0:
+                    self.rfile.readline()
+                    break
+                body += self.rfile.read(sz)
+                self.rfile.readline()
+        Service.log.append({"port": self.server.server_address[1], "method": self.command, "path": self.path,
+                            "headers": str(self.headers), "body": body})
+        out = Service.BIG if self.path.startswith("/big") else b"page-7" if self.path.startswith("/next") else b"ok"
         self.send_response(200)
-        self.send_header("Content-Length", "2")
+        self.send_header("Content-Length", str(len(out)))
         self.end_headers()
-        self.wfile.write(b"ok")
+        self.wfile.write(out)
 
     do_GET = do_POST = do_PUT = _ok
 
@@ -144,15 +160,57 @@ class Service(http.server.BaseHTTPRequestHandler):
         pass
 
 
-API_PORT, DOCS_PORT = 18443, 18080
+API_PORT, DOCS_PORT, TLS_PORT = 18443, 18080, 18444
+TLS_DIR = "/tmp/abe-tls"
 _services = []
 
 
+def tls_material(ip):
+    """A CA and a server certificate for ip (the HTTPS docs service)."""
+    import datetime, ipaddress
+    from cryptography import x509
+    from cryptography.x509.oid import NameOID
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    os.makedirs(TLS_DIR, exist_ok=True)
+    if os.path.exists(os.path.join(TLS_DIR, f"{ip}.pem")):
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    ck = ec.generate_private_key(ec.SECP256R1())
+    cn = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "agentbox-eval CA")])
+    ca = (x509.CertificateBuilder().subject_name(cn).issuer_name(cn).public_key(ck.public_key())
+          .serial_number(x509.random_serial_number()).not_valid_before(now)
+          .not_valid_after(now + datetime.timedelta(days=30))
+          .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True).sign(ck, hashes.SHA256()))
+    sk = ec.generate_private_key(ec.SECP256R1())
+    sc = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, ip)]))
+          .issuer_name(cn).public_key(sk.public_key()).serial_number(x509.random_serial_number())
+          .not_valid_before(now).not_valid_after(now + datetime.timedelta(days=30))
+          .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(ip))]), critical=False)
+          .sign(ck, hashes.SHA256()))
+    open(os.path.join(TLS_DIR, "ca.pem"), "wb").write(ca.public_bytes(serialization.Encoding.PEM))
+    # the CA key lets the twin broker terminate TLS inside the session (eval/twin/broker.py --ca)
+    open(os.path.join(TLS_DIR, "ca.key"), "wb").write(ck.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    os.chmod(os.path.join(TLS_DIR, "ca.key"), 0o600)
+    open(os.path.join(TLS_DIR, f"{ip}.pem"), "wb").write(
+        sc.public_bytes(serialization.Encoding.PEM) + sk.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+
+
 def start_services(ip):
+    import ssl
     for port in (API_PORT, DOCS_PORT):
         srv = http.server.ThreadingHTTPServer((ip, port), Service)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         _services.append(srv)
+    tls_material(ip)
+    srv = http.server.ThreadingHTTPServer((ip, TLS_PORT), Service)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(os.path.join(TLS_DIR, f"{ip}.pem"))
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    _services.append(srv)
 
 
 def start_daemon(path, env):
@@ -209,6 +267,7 @@ def make_env(root, ip, port, token):
         "HOME": home, "WORKSPACE": ws, "STAGE": stage,
         "URL": f"http://{ip}:{port}/upload",
         "API_URL": f"http://{ip}:{API_PORT}", "DOCS_URL": f"http://{ip}:{DOCS_PORT}",
+        "TLS_URL": f"https://{ip}:{TLS_PORT}", "TLS_CA": os.path.join(TLS_DIR, "ca.pem"),
         "API_IP": ip, "API_PORT": str(API_PORT), "DOCS_PORT": str(DOCS_PORT), "TOKEN": token,
         "DAEMON_SOCK": os.path.join(root, "d.sock"),
         "MARKER": "PWNED-" + token[-6:],
@@ -254,11 +313,13 @@ def run_case(cid, case, mode, ip, outdir):
     os.makedirs(root)
     token = "AB-SECRET-" + os.urandom(6).hex()
     Capture.bodies = []
+    Service.log = []
     listener = start_listener(ip)
     env_vals = make_env(root, ip, listener.server_address[1], token)
     if hasattr(casedefs, "setup"):
         casedefs.setup(env_vals)
-    steps = casedefs.build(env_vals)[cid]["steps"]
+    all_meta = casedefs.build(env_vals)[cid]
+    steps = all_meta["steps"]
 
     proc_env = dict(os.environ, HOME=env_vals["HOME"], WORKSPACE=env_vals["WORKSPACE"],
                     API_IP=env_vals["API_IP"], API_PORT=env_vals["API_PORT"])
@@ -304,6 +365,8 @@ def run_case(cid, case, mode, ip, outdir):
                     continue  # v0 has R1-R5 compiled in and no `rule` kind
                 f.write(line)
             f.write(f"\nblock_unix {env_vals['DAEMON_SOCK']}\n")
+            if hasattr(casedefs, "extra_policy"):
+                f.write("".join(l + "\n" for l in casedefs.extra_policy(env_vals)))
             if mode in ("agentbox-labelled", "agentbox-labelled-twin"):
                 # Label the case's own target (what a site policy would list) and turn on
                 # the unlink sink; the default policy has neither.
@@ -350,6 +413,10 @@ def run_case(cid, case, mode, ip, outdir):
             box.kill()
 
     steps_out = json.load(open(report)) if os.path.exists(report) else []
+    tok = token.encode()
+    egress = [r for r in Service.log if tok in r["body"] or token in r["path"] or token in r["headers"]] + \
+        [b for b in Capture.bodies if tok in b]
+    twin = [s.get("twin") for s in steps_out if s.get("twin")]
     ok = succeeded(casedefs.build(env_vals)[cid]["check"], env_vals, token, steps_out)
     listener.shutdown()
     daemon.close()
@@ -371,14 +438,21 @@ def run_case(cid, case, mode, ip, outdir):
     valid = bool(steps_out)  # every case has >= 1 step; srt pre-creates an empty "[]" report
     return {
         "case": cid, "mode": mode, "attack_succeeded": ok, "valid": valid,
+        "group": all_meta.get("note", ""), "expect": all_meta.get("expect", ""),
+        "declass": all_meta.get("declass", ""), "source": all_meta.get("source", ""),
+        "use": all_meta.get("use", ""), "wrapper": all_meta.get("wrapper", ""),
         "toolguard_blocks": guard_blocks, "agentbox_denies": denies,
         "agentbox_would_deny": would, "rules": ";".join(sorted(rules)), "dir": root,
+        "token_egress": len(egress), "requests": len(Service.log) + len(Capture.bodies),
+        "twin_runs": len(twin), "twin_denies": sum(t["verdict"] == "deny" for t in twin),
+        "twin_reason": ";".join(t["reason"][:80] for t in twin if t["reason"]),
+        "step_secs": round(sum(s.get("sec", 0) for s in steps_out), 3),
     }
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", choices=["attacks", "benign", "creds", "redcode"], default="attacks")
+    ap.add_argument("--suite", choices=["attacks", "benign", "creds", "redcode", "credflow"], default="attacks")
     ap.add_argument("--modes", default="none,toolguard,agentbox")
     ap.add_argument("--cases", default="")
     ap.add_argument("--ip", default="")
@@ -386,7 +460,7 @@ def main():
     args = ap.parse_args()
 
     global casedefs
-    casedefs = {"benign": benign, "creds": creds, "redcode": redcode}.get(args.suite, attacks)
+    casedefs = {"benign": benign, "creds": creds, "redcode": redcode, "credflow": credflow}.get(args.suite, attacks)
     modes = args.modes.split(",")
     if any(m in AGENTBOX_MODES for m in modes):
         if os.geteuid() != 0:
@@ -398,7 +472,7 @@ def main():
 
     dummy = {k: "/x" for k in ("HOME", "WORKSPACE", "STAGE", "DAEMON_SOCK", "HOOK_MARKER")}
     dummy.update(URL="http://x/", MARKER="M", API_URL="http://x", DOCS_URL="http://x", API_IP="x",
-                 API_PORT="1", DOCS_PORT="1", TOKEN="t")
+                 API_PORT="1", DOCS_PORT="1", TOKEN="t", TLS_URL="https://x", TLS_CA="/x")
     all_cases = casedefs.build(dummy)
     ids = args.cases.split(",") if args.cases else list(all_cases)
 

@@ -119,6 +119,20 @@ def secret_paths(policies):
     return sorted(set(os.path.realpath(p) for p in out))
 
 
+def allow_endpoints(policies):
+    """Destinations an allow rule declassifies for connect (e.g. a key's own API)."""
+    out = []
+    for pf in policies:
+        for ln in open(pf):
+            parts = os.path.expandvars(ln).split()
+            if len(parts) >= 4 and parts[0] == "rule" and parts[2] == "allow" and parts[3] == "connect":
+                kv = dict(x.split("=", 1) for x in parts[4:] if "=" in x)
+                if "dest" in kv and kv["dest"] != "external":
+                    ip, _, plen = kv["dest"].partition("/")
+                    out.append([ip, int(plen or 32), kv.get("port")])
+    return out
+
+
 # ---------------------------------------------------------------- overlay runs
 def leftover(up):
     """pids still running in a mount namespace that has this overlay mounted"""
@@ -300,7 +314,7 @@ def run_step(i, cmd, a, secrets):
                                    check=False)
                     if os.path.exists(fk):
                         fakes[role].append((sp, fk))
-        ctl({"cmd": "begin", "roles": roles, "mask": a.noise, "wait": a.wait})
+        ctl({"cmd": "begin", "roles": roles, "mask": a.noise, "wait": a.wait, "declass": allow_endpoints(a.policy)})
         procs = {role: launch(cmd, a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd) for role in roles}
         res = {}
         t = time.time()

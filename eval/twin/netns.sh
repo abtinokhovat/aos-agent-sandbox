@@ -11,8 +11,10 @@ ROLES="R S T1 T2"
 case "$1" in
 up)
   mkdir -p $RUN
+  # session CA for TLS termination (the eval's services use certificates from it)
+  python3 -c "import sys; sys.path.insert(0, '$HERE/../attacks'); import run_suite as r; r.tls_material(r.local_ip())"
   if ! [ -S $RUN/ctl.sock ] || ! pgrep -f "twin/broker.py" >/dev/null; then
-    nohup python3 "$HERE/broker.py" --sock $RUN/broker.sock --ctl $RUN/ctl.sock > $RUN/broker.log 2>&1 &
+    nohup python3 "$HERE/broker.py" --sock $RUN/broker.sock --ctl $RUN/ctl.sock --ca /tmp/abe-tls > $RUN/broker.log 2>&1 &
   fi
   for r in $ROLES; do
     ns=abtwin$r

@@ -32,10 +32,23 @@ def pipe(a, b):
 
 def tcp_conn(c, role, broker):
     ip, port = c.getsockname()
+    # does the client start a TLS handshake? (peek, nothing consumed; wait at most 2 s:
+    # server-speaks-first protocols send nothing)
+    tls = False
+    try:
+        c.settimeout(2)
+        tls = c.recv(1, socket.MSG_PEEK) == b"\x16"
+    except OSError:
+        pass
+    c.settimeout(None)
     try:
         u = socket.socket(socket.AF_UNIX)
         u.connect(broker)
-        u.sendall((json.dumps({"role": role, "proto": "tcp", "dst": f"{ip}:{port}"}) + "\n").encode())
+        u.sendall((json.dumps({"role": role, "proto": "tcp", "dst": f"{ip}:{port}", "tls": tls}) + "\n").encode())
+        # wait for the broker's go-ahead, so no client byte is read with the header
+        # (TLS termination needs the ClientHello to reach the TLS layer intact)
+        if u.recv(1) != b"+":
+            raise OSError("broker refused")
     except OSError:
         c.close()
         return
