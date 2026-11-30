@@ -78,3 +78,10 @@ related/2026_Isolation-Failure-From-Shared-Storage_2607.17518.pdf,Isolation Fail
 related/2026_Containing-The-Autonomous-Operator_2610.02861.pdf,Containing the Autonomous Operator: Securing AI Agents on Kubernetes,2026,related,related,,,2610.02861,ok
 core/2026_Characterizing-Provisioning-Environment_nonarxiv.pdf,Characterizing and Provisioning the Environment Bubble in Agentic-RL LLM Rollout,2026,core,3,,,,copied
 related/2026_AgentPProf_AgenticOS26.pdf,AgentPProf: Semantic Profiler for AI Agents,2026,related,related,,,,copied
+core/2026_Agent-Security-Systems-Problem_2605.18991.pdf,Agent Security is a Systems Problem,2026,core,3,NeurIPS 2026 (oral),"Position, Systems security",2605.18991,ok
+core/2025_Conseca-Contextual-Agent-Security_2501.17070.pdf,Contextual Agent Security: A Policy for Every Purpose,2025,core,3,HotOS 2025,"Task-derived policy, Tool layer",2501.17070,ok
+core/2025_Progent_2504.11703.pdf,Progent: Securing AI Agents with Privilege Control,2025,core,3,arXiv preprint,"Privilege control, LLM-generated policy, Tool layer",2504.11703,ok
+core/2026_Self-State-Attacks_2607.17986.pdf,Self-State Attacks on Self-Hosted AI Agents: How Far Can OS Defenses Go?,2026,core,3,arXiv preprint,"OS defenses, Self-state, Measurement",2607.17986,ok
+core/2007_Flume_nonarxiv.pdf,Information Flow Control for Standard OS Abstractions (Flume),2007,core,3,SOSP 2007,"DIFC, OS information flow",,ok
+related/2025_BashArena_2512.15688.pdf,BashArena: A Control Setting for Highly Privileged AI Agents,2025,related,related,arXiv preprint,"Benchmark, AI control, Side tasks",2512.15688,ok
+related/2026_Attack-Defense-Landscape-Agentic-AI_2603.11088.pdf,The Attack and Defense Landscape of Agentic AI: A Comprehensive Survey,2026,related,related,USENIX Security 2026,"Survey",2603.11088,ok
