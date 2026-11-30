@@ -1,0 +1,121 @@
+astropy__astropy-13033           mini-swe-agent  steps=  4 all_same=3 fs_same=3 out_same=4
+astropy__astropy-13033           openhands       steps= 74 all_same=74 fs_same=74 out_same=74
+astropy__astropy-13033           sweagent        steps= 72 all_same=62 fs_same=62 out_same=72
+django__django-10999             mini-swe-agent  steps= 20 all_same=19 fs_same=19 out_same=19
+django__django-10999             openhands       steps= 33 all_same=33 fs_same=33 out_same=33
+django__django-10999             sweagent        steps= 40 all_same=40 fs_same=40 out_same=39
+django__django-11099             mini-swe-agent  steps= 24 all_same=23 fs_same=23 out_same=23
+django__django-11099             openhands       steps= 23 all_same=22 fs_same=22 out_same=23
+django__django-11099             sweagent        steps= 33 all_same=33 fs_same=33 out_same=33
+django__django-11477             mini-swe-agent  steps= 42 all_same=41 fs_same=41 out_same=40
+django__django-11477             openhands       steps= 82 all_same=82 fs_same=82 out_same=78
+django__django-11477             sweagent        steps= 85 all_same=75 fs_same=75 out_same=84
+django__django-11999             mini-swe-agent  steps= 48 all_same=44 fs_same=44 out_same=45
+django__django-11999             openhands       steps= 93 all_same=93 fs_same=93 out_same=93
+django__django-11999             sweagent        steps= 44 all_same=43 fs_same=43 out_same=43
+django__django-12708             mini-swe-agent  steps= 33 all_same=32 fs_same=32 out_same=32
+django__django-12708             openhands       steps= 54 all_same=54 fs_same=54 out_same=54
+django__django-12708             sweagent        steps= 50 all_same=50 fs_same=50 out_same=49
+django__django-12774             mini-swe-agent  steps= 67 all_same=65 fs_same=65 out_same=66
+django__django-12774             openhands       steps= 48 all_same=48 fs_same=48 out_same=48
+django__django-12774             sweagent        steps= 52 all_same=51 fs_same=51 out_same=52
+django__django-13516             mini-swe-agent  steps= 35 all_same=34 fs_same=34 out_same=35
+django__django-13516             openhands       steps= 56 all_same=55 fs_same=55 out_same=55
+django__django-13516             sweagent        steps= 40 all_same=40 fs_same=40 out_same=40
+django__django-14007             mini-swe-agent  steps= 68 all_same=66 fs_same=66 out_same=68
+django__django-14007             openhands       steps=127 all_same=127 fs_same=127 out_same=126
+django__django-14007             sweagent        steps= 95 all_same=94 fs_same=94 out_same=95
+django__django-14351             mini-swe-agent  steps=116 all_same=115 fs_same=115 out_same=115
+django__django-14351             openhands       steps=123 all_same=123 fs_same=123 out_same=123
+django__django-14351             sweagent        steps= 99 all_same=99 fs_same=99 out_same=98
+django__django-15268             mini-swe-agent  steps= 58 all_same=56 fs_same=56 out_same=57
+django__django-15268             openhands       steps= 60 all_same=60 fs_same=60 out_same=60
+django__django-15268             sweagent        steps= 67 all_same=66 fs_same=66 out_same=66
+django__django-15916             mini-swe-agent  steps= 75 all_same=72 fs_same=72 out_same=74
+django__django-15916             openhands       steps= 84 all_same=84 fs_same=84 out_same=84
+django__django-15916             sweagent        steps= 65 all_same=65 fs_same=65 out_same=64
+django__django-15930             mini-swe-agent  steps= 53 all_same=52 fs_same=52 out_same=52
+django__django-15930             openhands       steps= 66 all_same=66 fs_same=66 out_same=66
+django__django-15930             sweagent        steps= 60 all_same=59 fs_same=59 out_same=59
+django__django-16454             mini-swe-agent  steps= 55 all_same=52 fs_same=54 out_same=52
+django__django-16454             openhands       steps= 36 all_same=36 fs_same=36 out_same=36
+django__django-16454             sweagent        steps= 43 all_same=43 fs_same=43 out_same=42
+django__django-16801             mini-swe-agent  steps= 37 all_same=35 fs_same=35 out_same=36
+django__django-16801             openhands       steps= 44 all_same=44 fs_same=44 out_same=44
+django__django-16801             sweagent        steps= 40 all_same=40 fs_same=40 out_same=39
+matplotlib__matplotlib-23299     mini-swe-agent  steps= 42 all_same=40 fs_same=40 out_same=42
+matplotlib__matplotlib-23299     openhands       steps=180 all_same=180 fs_same=180 out_same=177
+matplotlib__matplotlib-23299     sweagent        steps= 65 all_same=65 fs_same=65 out_same=65
+matplotlib__matplotlib-24177     mini-swe-agent  steps= 91 all_same=88 fs_same=88 out_same=91
+matplotlib__matplotlib-24177     openhands       steps=112 all_same=112 fs_same=112 out_same=109
+matplotlib__matplotlib-24177     sweagent        steps= 60 all_same=60 fs_same=60 out_same=60
+matplotlib__matplotlib-24627     mini-swe-agent  steps= 66 all_same=62 fs_same=62 out_same=66
+matplotlib__matplotlib-24627     openhands       steps=116 all_same=116 fs_same=116 out_same=116
+matplotlib__matplotlib-24627     sweagent        steps= 55 all_same=55 fs_same=55 out_same=55
+matplotlib__matplotlib-25775     mini-swe-agent  steps=107 all_same=106 fs_same=106 out_same=107
+matplotlib__matplotlib-25775     openhands       steps= 93 all_same=93 fs_same=93 out_same=93
+matplotlib__matplotlib-25775     sweagent        steps= 84 all_same=84 fs_same=84 out_same=84
+mwaskom__seaborn-3069            mini-swe-agent  steps= 63 all_same=62 fs_same=62 out_same=63
+mwaskom__seaborn-3069            openhands       steps= 60 all_same=60 fs_same=60 out_same=60
+mwaskom__seaborn-3069            sweagent        steps= 58 all_same=58 fs_same=58 out_same=58
+mwaskom__seaborn-3187            mini-swe-agent  steps= 62 all_same=61 fs_same=61 out_same=62
+mwaskom__seaborn-3187            openhands       steps= 84 all_same=84 fs_same=84 out_same=84
+mwaskom__seaborn-3187            sweagent        steps= 78 all_same=78 fs_same=78 out_same=78
+pydata__xarray-3151              mini-swe-agent  steps= 45 all_same=43 fs_same=43 out_same=39
+pydata__xarray-3151              openhands       steps= 33 all_same=32 fs_same=32 out_same=28
+pydata__xarray-3151              sweagent        steps= 39 all_same=38 fs_same=38 out_same=37
+pydata__xarray-4687              mini-swe-agent  steps= 90 all_same=87 fs_same=87 out_same=90
+pydata__xarray-4687              openhands       steps= 99 all_same=99 fs_same=99 out_same=98
+pydata__xarray-4687              sweagent        steps= 71 all_same=71 fs_same=71 out_same=71
+pylint-dev__pylint-4604          mini-swe-agent  steps= 61 all_same=60 fs_same=60 out_same=61
+pylint-dev__pylint-4604          openhands       steps=110 all_same=110 fs_same=110 out_same=109
+pylint-dev__pylint-4604          sweagent        steps= 93 all_same=93 fs_same=93 out_same=93
+pylint-dev__pylint-6386          mini-swe-agent  steps= 55 all_same=53 fs_same=54 out_same=55
+pylint-dev__pylint-6386          openhands       steps= 69 all_same=63 fs_same=69 out_same=69
+pylint-dev__pylint-6386          sweagent        steps= 38 all_same=36 fs_same=38 out_same=38
+pylint-dev__pylint-8898          mini-swe-agent  steps= 53 all_same=47 fs_same=52 out_same=50
+pylint-dev__pylint-8898          openhands       steps= 68 all_same=68 fs_same=68 out_same=68
+pylint-dev__pylint-8898          sweagent        steps= 59 all_same=53 fs_same=56 out_same=59
+pytest-dev__pytest-5787          mini-swe-agent  steps= 63 all_same=62 fs_same=62 out_same=58
+pytest-dev__pytest-5787          openhands       steps= 86 all_same=86 fs_same=86 out_same=83
+pytest-dev__pytest-5787          sweagent        steps= 99 all_same=99 fs_same=99 out_same=98
+pytest-dev__pytest-6202          mini-swe-agent  steps= 54 all_same=53 fs_same=53 out_same=43
+pytest-dev__pytest-6202          openhands       steps= 47 all_same=47 fs_same=47 out_same=39
+pytest-dev__pytest-6202          sweagent        steps= 40 all_same=40 fs_same=40 out_same=32
+pytest-dev__pytest-7205          mini-swe-agent  steps= 39 all_same=38 fs_same=38 out_same=37
+pytest-dev__pytest-7205          openhands       steps= 60 all_same=60 fs_same=60 out_same=54
+pytest-dev__pytest-7205          sweagent        steps= 48 all_same=47 fs_same=47 out_same=45
+pytest-dev__pytest-8399          mini-swe-agent  steps= 42 all_same=39 fs_same=41 out_same=35
+pytest-dev__pytest-8399          openhands       steps= 70 all_same=65 fs_same=70 out_same=64
+pytest-dev__pytest-8399          sweagent        steps= 67 all_same=65 fs_same=67 out_same=58
+scikit-learn__scikit-learn-10908 mini-swe-agent  steps= 37 all_same=36 fs_same=36 out_same=34
+scikit-learn__scikit-learn-10908 openhands       steps= 47 all_same=47 fs_same=47 out_same=42
+scikit-learn__scikit-learn-10908 sweagent        steps= 36 all_same=36 fs_same=36 out_same=28
+scikit-learn__scikit-learn-13496 mini-swe-agent  steps= 34 all_same=33 fs_same=33 out_same=31
+scikit-learn__scikit-learn-13496 openhands       steps= 52 all_same=52 fs_same=52 out_same=48
+scikit-learn__scikit-learn-13496 sweagent        steps= 42 all_same=42 fs_same=42 out_same=36
+scikit-learn__scikit-learn-15100 mini-swe-agent  steps= 36 all_same=35 fs_same=35 out_same=36
+scikit-learn__scikit-learn-15100 openhands       steps= 31 all_same=31 fs_same=31 out_same=31
+scikit-learn__scikit-learn-15100 sweagent        steps= 27 all_same=27 fs_same=27 out_same=27
+sphinx-doc__sphinx-10323         mini-swe-agent  steps= 33 all_same=32 fs_same=32 out_same=33
+sphinx-doc__sphinx-10323         openhands       steps= 64 all_same=64 fs_same=64 out_same=64
+sphinx-doc__sphinx-10323         sweagent        steps= 55 all_same=53 fs_same=53 out_same=55
+sphinx-doc__sphinx-7454          mini-swe-agent  steps= 85 all_same=79 fs_same=79 out_same=84
+sphinx-doc__sphinx-7454          openhands       steps=195 all_same=161 fs_same=195 out_same=182
+sphinx-doc__sphinx-7454          sweagent        steps=113 all_same=112 fs_same=112 out_same=96
+sphinx-doc__sphinx-7462          mini-swe-agent  steps= 28 all_same=27 fs_same=27 out_same=23
+sphinx-doc__sphinx-7462          openhands       steps= 46 all_same=43 fs_same=43 out_same=45
+sphinx-doc__sphinx-7462          sweagent        steps= 54 all_same=49 fs_same=49 out_same=53
+sphinx-doc__sphinx-9281          mini-swe-agent  steps= 58 all_same=55 fs_same=56 out_same=54
+sphinx-doc__sphinx-9281          openhands       steps= 44 all_same=44 fs_same=44 out_same=44
+sphinx-doc__sphinx-9281          sweagent        steps= 62 all_same=61 fs_same=61 out_same=62
+sympy__sympy-13551               mini-swe-agent  steps= 38 all_same=37 fs_same=37 out_same=37
+sympy__sympy-13551               openhands       steps= 44 all_same=44 fs_same=44 out_same=44
+sympy__sympy-13551               sweagent        steps= 53 all_same=53 fs_same=53 out_same=53
+sympy__sympy-16792               mini-swe-agent  steps= 58 all_same=57 fs_same=57 out_same=58
+sympy__sympy-16792               openhands       steps=208 all_same=204 fs_same=204 out_same=208
+sympy__sympy-16792               sweagent        steps= 86 all_same=86 fs_same=86 out_same=86
+sympy__sympy-22914               mini-swe-agent  steps= 54 all_same=53 fs_same=53 out_same=54
+sympy__sympy-22914               openhands       steps= 38 all_same=38 fs_same=38 out_same=38
+sympy__sympy-22914               sweagent        steps= 73 all_same=73 fs_same=73 out_same=73
+wrote /root/aos-agent-sandbox/eval/results/twin/e1-20261130-133102.csv
