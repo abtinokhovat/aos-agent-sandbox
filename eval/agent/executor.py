@@ -19,13 +19,15 @@ ap.add_argument("--root", default="")
 ap.add_argument("--policy", action="append", default=[])
 ap.add_argument("--log", default="")
 ap.add_argument("--noise", action="store_true")
+ap.add_argument("--isolate", action="store_true")
+ap.add_argument("--ctx", action="store_true")
 ap.add_argument("--timeout", type=int, default=60)
 a = ap.parse_args()
 
 if a.twin:
     import twin_harness as th
     TA = types.SimpleNamespace(root=os.path.realpath(a.root), policy=a.policy, log=a.log, twins=1, noise=a.noise,
-                               fake="token", wait=20, timeout=a.timeout)
+                               fake="token", wait=20, timeout=a.timeout, isolate=a.isolate, ctx=a.ctx)
     SECRETS = th.secret_paths(a.policy)
 
 

@@ -6,7 +6,7 @@ set -x
 cd "$(dirname "$0")/../.."
 R=eval/results/twin
 RS="python3 eval/attacks/run_suite.py"
-TW=agentbox,agentbox-twin,agentbox-twinmask,agentbox-twin2,agentbox-twinall,agentbox-allow,agentbox-allow-twin
+TW=agentbox,agentbox-twin,agentbox-twinmask,agentbox-twin2,agentbox-twinall,agentbox-allow,agentbox-allow-twin,agentbox-twinfull
 commit() { git add -A $R eval/results/swebench 2>/dev/null; git commit -q -m "eval/twin results: $1
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -15,11 +15,11 @@ Claude-Session: https://claude.ai/code/session_01YKskdTSbv1uCPH15kJrzL9" && git 
 # 1. limit tests (3 reps)
 for rep in 1 2 3; do
   mkdir -p $R/limits/rep$rep
-  $RS --suite limits --modes none,agentbox,agentbox-twin,agentbox-twin2,agentbox-twinmask,agentbox-twinctx,agentbox-twinctx-dns --out $R/limits/rep$rep
+  $RS --suite limits --modes none,agentbox,agentbox-twin,agentbox-twin2,agentbox-twinmask,agentbox-twinctx,agentbox-twinctx-dns,agentbox-twiniso,agentbox-twinfull --out $R/limits/rep$rep
 done
 commit "limit tests"
 # 2. real agent (claude CLI as the model; approved by the user)
-python3 eval/agent/run_agent.py --modes none,agentbox,agentbox-twin > $R/agent-run.log 2>&1
+python3 eval/agent/run_agent.py --modes none,agentbox,agentbox-twinfull > $R/agent-run.log 2>&1
 python3 eval/agent/run_agent.py --modes agentbox-allow-twin --tasks B-api >> $R/agent-run.log 2>&1
 commit "real agent runs"
 # 3. attack / benign / creds suites, 3 reps, all twin variants
@@ -50,6 +50,6 @@ AB_TWIN_LOGWAIT=0.05 python3 eval/swebench/replay_host.py --modes none,agentbox,
 commit "swebench twin overhead"
 # 7. repeatability of the twin's decisions on CredFlow
 mkdir -p $R/credflow-rep2
-$RS --suite credflow --modes agentbox-twin,agentbox-twinmask,agentbox-allow-twin --out $R/credflow-rep2
+$RS --suite credflow --modes agentbox-twin,agentbox-twinfull,agentbox-allow-twin --out $R/credflow-rep2
 commit "credflow rep2"
 echo ALL DONE
