@@ -11,3 +11,5 @@ bin/
 .claude/
 enforcer/agentbox
 enforcer/*.o
+.actplane/
+eval/bench/bench

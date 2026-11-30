@@ -1,0 +1,3 @@
+task,agent,mode,steps,wall_s,denies,would_deny,ops,runner_rc,diverged_steps,eperm_steps,orig_known,orig_match
+django__django-11099,mini-swe-agent,none,24,10.23,0,0,,0,0,0,23,16
+django__django-11099,openhands,none,26,8.06,0,0,,0,0,0,12,10

@@ -1,0 +1,4 @@
+task,agent,mode,steps,wall_s,denies,would_deny,ops,runner_rc,diverged_steps,eperm_steps
+django__django-11099,mini-swe-agent,none,24,0.57,0,0,,0,0,0
+django__django-11099,mini-swe-agent,audit,24,2.71,0,0,,0,0,0
+django__django-11099,mini-swe-agent,agentbox,24,1.52,0,0,,0,0,0
