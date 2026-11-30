@@ -61,6 +61,34 @@ Flags: `--audit` (deny nothing), `--hold` (keep enforcing after the command
 exits, to catch deferred execution), `--uid/--gid` (run the command as a user;
 defaults to `SUDO_UID`/`SUDO_GID`).
 
+## Rules are data (v1 rule table)
+
+R1–R5 are no longer hard-coded. The kernel side has one generic matcher over a
+`rules` map (at most 32 rules); the loader fills it from `rule` lines:
+
+```
+rule <id> <allow|deny|audit> <sink> [task=L+L] [obj=L+L] [scope=inside|outside|any]
+     [dest=external|A.B.C.D/len] [port=N] [unix=blocked]
+```
+
+- Sinks: `open_write`, `create`, `rename_into`, `rename_over`, `exec`,
+  `connect`, `connect_unix`, `unlink` (new hook; no default rule).
+- Labels: `SECRET`, `AGENT_CODE`, `SYSTEM_CFG`, `CFG_DIR`, `RAN_AGENT_CODE`.
+  `task=` and `obj=` require all listed labels.
+- First match per sink wins, in file order across repeated `--policy` files,
+  so an exceptions file goes first:
+  `agentbox --policy declassify-api.policy --policy default.policy -- ...`
+- `default.policy` states R1–R5 as rules; with no `rule` line at all the
+  loader installs the same R1–R5 and warns.
+- The loader refuses rules it cannot evaluate safely (e.g. `scope=outside`
+  without object labels would match every exec on the machine).
+- Log lines carry `"rule":"<id>"`; allow-rule hits are logged with verdict
+  `allow_rule`.
+- Not data: label propagation (SECRET through reads/writes and lineage,
+  AGENT_CODE on write) and the label set itself.
+
+v1 was checked against v0 on both suites (eval/results/v1/regression).
+
 ## Status
 
 - Built and compiled in the dev sandbox; the attack and benign suites were

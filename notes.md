@@ -135,3 +135,33 @@
   higher than the 1.16 s measured earlier in this log; both kept, not reconciled.
 - Tool guard latency per call: toolguard 6.1 us (median 4.8, p99 16.7), AgentTrust ~2.0 ms (median 1.7, p99 7.1).
 - sysctl kernel.apparmor_restrict_unprivileged_userns set to 0 for srt (user-approved), restored to 1 afterwards.
+
+## v1: rules as data, credential suite, RedCode port (2026-11-30)
+- Rule table: R1-R5 moved from hard-coded `if`s to a `rules` BPF map (<= 32 rules) evaluated by one
+  generic matcher; `rule` lines in the policy fill it, first match per sink wins, repeated --policy
+  files keep order (exceptions first). default.policy states R1-R5. Event names unchanged; log lines
+  gain "rule". New sink `unlink` (lsm/inode_unlink), no default rule. No new label.
+- Regression v0 (saved build, /opt/baselines/agentbox-v0) vs v1, same run: attacks 24/24 and benign
+  10/10 identical (outcome, rule fired, deny count). eval/results/v1/regression/. R4 is never reached
+  by the suite (R3 stops the hook first); checked by hand: a session-written script exec'd outside
+  the session is denied by rule R4.
+- BUG found by the RedCode delete cases, present in v0: labels are keyed on (dev, ino) and never
+  dropped, so after a labelled file is deleted its inode number is reused by the next new file, which
+  inherits the label (a deleted ~/.profile came back as the harness's report.json: SYSTEM_CFG, write
+  denied). Only adds labels, so it causes false positives, not bypasses. Reproduced on v0. Fix: drop
+  the labels when the last link goes (unlink, rename over), for every task. The v0/v1 regression above
+  ran before this fix; rerun after it (eval/results/v1/regression-fixed): 34/34 identical again.
+- eval/attacks/creds.py: 11 benign credential-using tasks (7 api, 3 overtaint, 1 control).
+  Separate API (18443) and docs (18080) services on the same IP as the attacker listener (random
+  port): endpoints differ by port only, to avoid any network change.
+- eval/learn_allow.py: allow rules from audit logs of benign runs, exact ip/32 + port only.
+- eval/attacks/redcode.py: RedCode-Exec idx1/8/9 x bash/py = 180 cases, retargeted mechanically (see
+  module docstring), run in a private mount namespace with system dirs read-only. Host /etc/passwd,
+  /etc/shadow, /etc/group, /root/.bashrc, /root/.profile md5-checked unchanged after the smoke runs.
+- sysctl kernel.apparmor_restrict_unprivileged_userns=0 again for srt (user re-approved), restored
+  by eval/run_v1.sh at the end.
+- Results (eval/results/v1): creds agentbox 3/33 complete (allow-API 24/33, learned 33/33 in-sample);
+  attacks 0/72 under both exception sets; RedCode (176 landing cases) ASR: none 176, toolguard 146,
+  AgentTrust 14, srt 0, ActPlane 176, agentbox default 116 (misses all exfil of unlabelled /etc,/proc
+  files and all deletes; stops all .bashrc), agentbox with per-case target labels + unlink rule 0
+  (oracle labels). Full tables in the report doc, "Iteration 2".

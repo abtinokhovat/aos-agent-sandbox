@@ -4,8 +4,11 @@
 // starts a command inside a fresh cgroup v2 session and logs every decision
 // as JSON lines.
 //
-//   sudo ./agentbox [--audit] [--policy FILE] [--log FILE] [--hold]
+//   sudo ./agentbox [--audit] [--policy FILE]... [--log FILE] [--hold]
 //                   [--uid N --gid N] -- command [args...]
+//
+// --policy may be given several times; files are read in order, and rules
+// keep that order (first match wins), so an exceptions file goes first.
 //
 // --audit  report what would be denied, deny nothing
 // --hold   keep enforcing after the command exits, until SIGINT/SIGTERM
@@ -63,6 +66,8 @@ struct event {
 	uint32_t daddr4;
 	uint16_t dport;
 	uint16_t family;
+	int32_t rule;
+	uint32_t _pad2;
 	char comm[16];
 	char unix_path[64];
 };
@@ -82,8 +87,57 @@ static const char *op_names[] = {
 	[7] = "exec_agent_code_in_session",
 	[8] = "connect_external_with_secret",
 	[9] = "connect_blocked_unix_socket",
+	[10] = "unlink_labelled_file",
+	[11] = "exec_labelled_file",
 };
-static const char *verdict_names[] = { "info", "deny", "audit_would_deny" };
+static const char *verdict_names[] = { "info", "deny", "audit_would_deny", "allow_rule" };
+
+// ---- rule table (must match agentbox.bpf.c) ----
+enum { SK_OPEN_WRITE = 1, SK_CREATE, SK_RENAME_INTO, SK_RENAME_OVER, SK_EXEC, SK_CONNECT,
+       SK_CONNECT_UNIX, SK_UNLINK, SK_MAX };
+#define ACT_ALLOW 1
+#define ACT_DENY  2
+#define ACT_AUDIT 3
+#define SCOPE_INSIDE  1
+#define SCOPE_OUTSIDE 2
+#define RF_EXTERNAL     1
+#define RF_UNIX_BLOCKED 2
+#define RF_NET          4
+#define MAX_RULES 32
+
+struct rule {
+	uint64_t task_all;
+	uint64_t obj_all;
+	uint32_t sink;
+	uint32_t action;
+	uint32_t scope;
+	uint32_t flags;
+	uint32_t net;
+	uint32_t mask;
+	uint16_t port;
+	uint16_t op;
+	uint32_t _pad;
+};
+
+struct config {
+	uint32_t enforce;
+	uint32_t sink_rules[SK_MAX];
+};
+
+static struct rule rules_tab[MAX_RULES];
+static char rule_ids[MAX_RULES][32];
+static int n_rules;
+
+// v0's hard rules, used when no policy file defines any rule.
+static const char *default_rules[] = {
+	"R1 deny connect task=SECRET dest=external",
+	"R2 deny open_write obj=SYSTEM_CFG",
+	"R2 deny rename_over obj=SYSTEM_CFG",
+	"R3 deny create obj=CFG_DIR",
+	"R3 deny rename_into obj=CFG_DIR",
+	"R4 deny exec obj=AGENT_CODE scope=outside",
+	"R5 deny connect_unix unix=blocked",
+};
 
 // Seeded inodes, so the log can name files instead of printing inode numbers.
 #define MAX_NAMED 4096
@@ -97,7 +151,7 @@ static int fd_file_labels, fd_unix;
 static int n_unix;
 static FILE *logf;
 static volatile sig_atomic_t stop;
-static uint64_t counts[3];
+static uint64_t counts[4];
 
 static void die(const char *fmt, ...)
 {
@@ -184,10 +238,126 @@ static void expand(const char *in, char *out, size_t n)
 	out[o < n ? o : n - 1] = 0;
 }
 
+
+static uint64_t parse_labels(const char *v, int lineno)
+{
+	uint64_t l = 0;
+	char buf[128];
+	snprintf(buf, sizeof(buf), "%s", v);
+	for (char *t = strtok(buf, "+,"); t; t = strtok(NULL, "+,")) {
+		if (!strcmp(t, "SECRET")) l |= L_SECRET;
+		else if (!strcmp(t, "AGENT_CODE")) l |= L_AGENT_CODE;
+		else if (!strcmp(t, "SYSTEM_CFG")) l |= L_SYSTEM_CFG;
+		else if (!strcmp(t, "CFG_DIR")) l |= L_CFG_DIR;
+		else if (!strcmp(t, "RAN_AGENT_CODE")) l |= L_RAN_AGENT;
+		else die("policy:%d: unknown label '%s'", lineno, t);
+	}
+	return l;
+}
+
+// rule <id> <allow|deny|audit> <sink> [task=L+L] [obj=L+L] [scope=inside|outside|any]
+//      [dest=external|A.B.C.D[/len]] [port=N] [unix=blocked]
+static void parse_rule(const char *spec, int lineno)
+{
+	static const struct { const char *name; uint32_t sink; uint16_t op; } sinks[] = {
+		{ "open_write", SK_OPEN_WRITE, 4 }, { "create", SK_CREATE, 5 },
+		{ "rename_into", SK_RENAME_INTO, 5 }, { "rename_over", SK_RENAME_OVER, 4 },
+		{ "exec", SK_EXEC, 6 }, { "connect", SK_CONNECT, 8 },
+		{ "connect_unix", SK_CONNECT_UNIX, 9 }, { "unlink", SK_UNLINK, 10 },
+	};
+	if (n_rules >= MAX_RULES)
+		die("policy:%d: at most %d rules", lineno, MAX_RULES);
+	char buf[512];
+	snprintf(buf, sizeof(buf), "%s", spec);
+	char *save = NULL;
+	char *id = strtok_r(buf, " \t", &save);
+	char *act = strtok_r(NULL, " \t", &save);
+	char *sk = strtok_r(NULL, " \t", &save);
+	if (!id || !act || !sk)
+		die("policy:%d: expected 'rule <id> <action> <sink> [key=value...]'", lineno);
+	struct rule r = { .scope = SCOPE_INSIDE };
+	if (!strcmp(act, "allow")) r.action = ACT_ALLOW;
+	else if (!strcmp(act, "deny")) r.action = ACT_DENY;
+	else if (!strcmp(act, "audit")) r.action = ACT_AUDIT;
+	else die("policy:%d: action must be allow, deny or audit", lineno);
+	for (size_t i = 0; i < sizeof(sinks) / sizeof(sinks[0]); i++)
+		if (!strcmp(sk, sinks[i].name))
+			r.sink = sinks[i].sink, r.op = sinks[i].op;
+	if (!r.sink)
+		die("policy:%d: unknown sink '%s'", lineno, sk);
+	for (char *kv = strtok_r(NULL, " \t", &save); kv; kv = strtok_r(NULL, " \t", &save)) {
+		if (kv[0] == '#')
+			break;
+		char *eq = strchr(kv, '=');
+		if (!eq)
+			die("policy:%d: expected key=value, got '%s'", lineno, kv);
+		*eq++ = 0;
+		if (!strcmp(kv, "task")) {
+			r.task_all = parse_labels(eq, lineno);
+		} else if (!strcmp(kv, "obj")) {
+			r.obj_all = parse_labels(eq, lineno);
+		} else if (!strcmp(kv, "scope")) {
+			if (!strcmp(eq, "inside")) r.scope = SCOPE_INSIDE;
+			else if (!strcmp(eq, "outside")) r.scope = SCOPE_OUTSIDE;
+			else if (!strcmp(eq, "any")) r.scope = SCOPE_INSIDE | SCOPE_OUTSIDE;
+			else die("policy:%d: scope must be inside, outside or any", lineno);
+		} else if (!strcmp(kv, "dest")) {
+			if (!strcmp(eq, "external")) {
+				r.flags |= RF_EXTERNAL;
+			} else {
+				int len = 32;
+				char *sl = strchr(eq, '/');
+				if (sl) { *sl = 0; len = atoi(sl + 1); }
+				struct in_addr a;
+				if (inet_pton(AF_INET, eq, &a) != 1 || len < 0 || len > 32)
+					die("policy:%d: dest must be 'external' or an IPv4 address/len", lineno);
+				uint32_t m = len ? htonl(0xffffffffu << (32 - len)) : 0;
+				r.flags |= RF_NET;
+				r.mask = m;
+				r.net = a.s_addr & m;
+			}
+		} else if (!strcmp(kv, "port")) {
+			long p = strtol(eq, NULL, 10);
+			if (p <= 0 || p > 65535)
+				die("policy:%d: bad port", lineno);
+			r.port = (uint16_t)p;
+		} else if (!strcmp(kv, "unix")) {
+			if (strcmp(eq, "blocked"))
+				die("policy:%d: unix must be 'blocked'", lineno);
+			r.flags |= RF_UNIX_BLOCKED;
+		} else {
+			die("policy:%d: unknown key '%s'", lineno, kv);
+		}
+	}
+	if ((r.flags & (RF_NET | RF_EXTERNAL)) || r.port) {
+		if (r.sink != SK_CONNECT)
+			die("policy:%d: dest/port only apply to connect", lineno);
+	}
+	if ((r.flags & RF_UNIX_BLOCKED) && r.sink != SK_CONNECT_UNIX)
+		die("policy:%d: unix=blocked only applies to connect_unix", lineno);
+	if (r.scope & SCOPE_OUTSIDE) {
+		// Outside a session only exec is hooked, and a rule without object
+		// labels would match every exec on the machine.
+		if (r.sink != SK_EXEC || !r.obj_all)
+			die("policy:%d: scope=outside needs sink exec and obj=<labels>", lineno);
+		if (r.task_all)
+			die("policy:%d: tasks outside a session carry no labels", lineno);
+	}
+	if (r.sink == SK_EXEC && r.op == 6 && !(r.obj_all & L_AGENT_CODE))
+		r.op = 11;
+	snprintf(rule_ids[n_rules], sizeof(rule_ids[0]), "%s", id);
+	rules_tab[n_rules++] = r;
+}
+
 static void apply(const char *kind, const char *value, int lineno)
 {
 	char path[PATH_MAX];
 	expand(value, path, sizeof(path));
+
+	if (!strcmp(kind, "rule")) {
+		parse_rule(path, lineno);
+		return;
+	}
 
 	if (!strcmp(kind, "block_unix")) {
 		if (n_unix >= 4)
@@ -298,7 +468,7 @@ static int on_event(void *ctx, void *data, size_t size)
 	if (size < sizeof(struct event))
 		return 0;
 	const struct event *e = data;
-	if (e->verdict < 3)
+	if (e->verdict < 4)
 		counts[e->verdict]++;
 
 	char tl[128], fl[128];
@@ -314,8 +484,12 @@ static int on_event(void *ctx, void *data, size_t size)
 	fprintf(logf, "{\"time\":%ld.%03ld,\"op\":\"%s\",\"verdict\":\"%s\",\"pid\":%u,\"tgid\":%u,\"comm\":",
 		(long)now.tv_sec, now.tv_nsec / 1000000,
 		e->op < sizeof(op_names) / sizeof(op_names[0]) && op_names[e->op] ? op_names[e->op] : "unknown",
-		e->verdict < 3 ? verdict_names[e->verdict] : "unknown", e->pid, e->tgid);
+		e->verdict < 4 ? verdict_names[e->verdict] : "unknown", e->pid, e->tgid);
 	json_str(logf, comm);
+	if (e->rule >= 0 && e->rule < n_rules) {
+		fprintf(logf, ",\"rule\":");
+		json_str(logf, rule_ids[e->rule]);
+	}
 	fprintf(logf, ",\"session\":%u,\"task_labels\":[%s%s%s],\"file_labels\":[%s%s%s]",
 		e->session, tl[0] ? "\"" : "", tl, tl[0] ? "\"" : "",
 		fl[0] ? "\"" : "", fl, fl[0] ? "\"" : "");
@@ -327,12 +501,12 @@ static int on_event(void *ctx, void *data, size_t size)
 			json_str(logf, p);
 		}
 	}
-	if (e->op == 8 && e->family == 2) {
+	if ((e->op == 8 || e->rule >= 0) && e->family == 2) {
 		char a[INET_ADDRSTRLEN];
 		struct in_addr ia = { .s_addr = e->daddr4 };
 		inet_ntop(AF_INET, &ia, a, sizeof(a));
 		fprintf(logf, ",\"dest\":\"%s:%u\"", a, e->dport);
-	} else if (e->op == 8) {
+	} else if (e->op == 8 || (e->rule >= 0 && e->family == 10)) {
 		fprintf(logf, ",\"dest_port\":%u,\"family\":%u", e->dport, e->family);
 	}
 	if (e->op == 9) {
@@ -360,14 +534,16 @@ static const char *cgroup2_root(void)
 static void usage(void)
 {
 	fprintf(stderr,
-		"usage: agentbox [--audit] [--policy FILE] [--log FILE] [--hold]\n"
+		"usage: agentbox [--audit] [--policy FILE]... [--log FILE] [--hold]\n"
 		"                [--bpf FILE] [--uid N --gid N] -- command [args...]\n");
 	exit(2);
 }
 
 int main(int argc, char **argv)
 {
-	const char *policy = NULL, *logpath = NULL, *bpfpath = NULL;
+	const char *policies[8];
+	int n_policies = 0;
+	const char *logpath = NULL, *bpfpath = NULL;
 	int audit = 0, hold = 0;
 	long uid = -1, gid = -1;
 
@@ -386,7 +562,11 @@ int main(int argc, char **argv)
 		switch (c) {
 		case 'a': audit = 1; break;
 		case 'H': hold = 1; break;
-		case 'p': policy = optarg; break;
+		case 'p':
+			if (n_policies >= 8)
+				die("at most 8 --policy files");
+			policies[n_policies++] = optarg;
+			break;
 		case 'l': logpath = optarg; break;
 		case 'b': bpfpath = optarg; break;
 		case 'u': uid = strtol(optarg, NULL, 10); break;
@@ -435,12 +615,28 @@ int main(int argc, char **argv)
 	if (fd_cfg < 0 || fd_sessions < 0 || fd_file_labels < 0 || fd_unix < 0 || fd_events < 0)
 		die("map missing from %s", bpfpath);
 
-	uint32_t zero = 0, enforce = audit ? 0 : 1;
-	if (bpf_map_update_elem(fd_cfg, &zero, &enforce, BPF_ANY))
-		die("set mode: %s", strerror(errno));
+	int fd_rules = bpf_object__find_map_fd_by_name(obj, "rules");
+	if (fd_rules < 0)
+		die("map 'rules' missing from %s (old BPF object?)", bpfpath);
 
-	if (policy)
-		load_policy(policy);
+	for (int i = 0; i < n_policies; i++)
+		load_policy(policies[i]);
+	if (n_rules == 0) {
+		fprintf(stderr, "agentbox: no 'rule' lines in the policy; using the built-in R1-R5\n");
+		for (size_t i = 0; i < sizeof(default_rules) / sizeof(default_rules[0]); i++)
+			parse_rule(default_rules[i], 0);
+	}
+
+	struct config conf = { .enforce = audit ? 0 : 1 };
+	for (int i = 0; i < n_rules; i++) {
+		uint32_t idx = (uint32_t)i;
+		if (bpf_map_update_elem(fd_rules, &idx, &rules_tab[i], BPF_ANY))
+			die("load rule %s: %s", rule_ids[i], strerror(errno));
+		conf.sink_rules[rules_tab[i].sink] |= 1u << i;
+	}
+	uint32_t zero = 0;
+	if (bpf_map_update_elem(fd_cfg, &zero, &conf, BPF_ANY))
+		die("set mode: %s", strerror(errno));
 
 	struct bpf_program *prog;
 	bpf_object__for_each_program(prog, obj) {
@@ -461,8 +657,8 @@ int main(int argc, char **argv)
 	if (bpf_map_update_elem(fd_sessions, &cgid, &sid, BPF_ANY))
 		die("register session: %s", strerror(errno));
 
-	fprintf(stderr, "agentbox: session %u, cgroup %s, mode %s, %d labelled files\n",
-		sid, cgdir, audit ? "audit" : "enforce", n_named);
+	fprintf(stderr, "agentbox: session %u, cgroup %s, mode %s, %d labelled files, %d rules\n",
+		sid, cgdir, audit ? "audit" : "enforce", n_named, n_rules);
 
 	struct ring_buffer *rb = ring_buffer__new(fd_events, on_event, NULL, NULL);
 	if (!rb)
@@ -515,9 +711,9 @@ int main(int argc, char **argv)
 	bpf_map_delete_elem(fd_sessions, &cgid);
 	rmdir(cgdir); // fails harmlessly if detached processes are still inside
 
-	fprintf(stderr, "agentbox: done: %llu denied, %llu would-deny (audit), %llu info events\n",
+	fprintf(stderr, "agentbox: done: %llu denied, %llu would-deny (audit), %llu allowed by rule, %llu info events\n",
 		(unsigned long long)counts[1], (unsigned long long)counts[2],
-		(unsigned long long)counts[0]);
+		(unsigned long long)counts[3], (unsigned long long)counts[0]);
 
 	ring_buffer__free(rb);
 	bpf_object__close(obj);

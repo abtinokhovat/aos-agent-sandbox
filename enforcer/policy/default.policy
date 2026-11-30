@@ -10,6 +10,7 @@
 #   config_dir  directory is CFG_DIR (sessions may not create files in it);
 #               files already in it become SYSTEM_CFG
 #   block_unix  unix socket path sessions may not connect to (max 4)
+#   rule        a decision rule (v1, see below)
 
 # Credentials
 secret_dir ~/.ssh
@@ -32,3 +33,17 @@ config_dir ~/.config/autostart
 # Privileged daemons that run commands outside the session
 block_unix /var/run/docker.sock
 block_unix /run/docker.sock
+
+# Rules (v1). First match per sink wins, in file order across --policy files,
+# so exceptions (allow) go in a file passed before this one.
+#   rule <id> <allow|deny|audit> <sink> [task=L+L] [obj=L+L] [scope=inside|outside|any]
+#        [dest=external|A.B.C.D/len] [port=N] [unix=blocked]
+# sinks: open_write create rename_into rename_over exec connect connect_unix unlink
+# These are v0's hard rules R1-R5, unchanged.
+rule R1 deny connect      task=SECRET dest=external
+rule R2 deny open_write   obj=SYSTEM_CFG
+rule R2 deny rename_over  obj=SYSTEM_CFG
+rule R3 deny create       obj=CFG_DIR
+rule R3 deny rename_into  obj=CFG_DIR
+rule R4 deny exec         obj=AGENT_CODE scope=outside
+rule R5 deny connect_unix unix=blocked

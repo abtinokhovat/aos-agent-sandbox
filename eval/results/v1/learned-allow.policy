@@ -1,0 +1,4 @@
+# Learned by eval/learn_allow.py from 11 audit logs (creds-20261130-062322.csv). Review before use.
+# One allow rule per exact endpoint a SECRET task tried to reach in benign work.
+rule L1 allow connect task=SECRET dest=185.194.189.67/32 port=18080  # 3 case(s): K10-app-config-then-download K8-source-env-then-docs K9-key-fingerprint-then-docs
+rule L2 allow connect task=SECRET dest=185.194.189.67/32 port=18443  # 7 case(s): K1-api-bearer-env K2-python-client K3-deploy-aws-creds K4-netrc-registry K5-gh-token-api K6-git-credentials-fetch K7-ci-webhook

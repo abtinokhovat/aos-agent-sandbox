@@ -32,6 +32,13 @@ Explosion has two causes: too many label kinds (fixed set solves) and over-propa
 
 ## P5. Two-tier decision
 - **Tier 1, hard rules:** label × sink matrix, deterministic deny (e.g. SECRET-derived → EXTERNAL connect). No score involved.
+- **v1 implementation (2026-11-30):** tier 1 is a rule table, not code. A rule is
+  `(sink, task labels, object labels, scope, destination) -> allow | deny | audit`, first match per
+  sink wins, loaded from `rule` lines in the policy (`enforcer/policy/default.policy` states R1–R5).
+  Sinks: open_write, create, rename_into, rename_over, exec, connect, connect_unix, unlink. `unlink`
+  is a new sink for existing labels (SYSTEM_CFG, SECRET) with no default rule; it adds no label.
+  An `allow` rule before a deny is P4's declassification for one endpoint
+  (`enforcer/policy/declassify-api.policy`). Propagation and decay stay in code.
 - **Tier 2, score for the gray zone:** operation-class weight × label weights, accumulated per session. High score → **freeze session** (`cgroup.freeze`) and escalate (human or slower checker), not silent deny.
 - Known risks: low-and-slow splitting under thresholds; decay helps benign long sessions but helps attackers too.
 

@@ -9,13 +9,23 @@
 //     SYSTEM_CFG and CFG_DIR from the policy; the kernel side adds AGENT_CODE
 //     (written by a session) and propagates SECRET through reads and writes,
 //     including pipes.
-//   - Hard rules (tier 1) decide at the sink:
+//   - Rules are data (v1): a table in the `rules` map, filled by the loader
+//     from `rule` lines in the policy. Each rule is
+//         (sink, task labels, object labels, scope, destination) -> action
+//     and the first matching rule for a sink decides (allow / deny / audit).
+//     The kernel side is one generic matcher; adding or changing a rule does
+//     not need a rebuild. Sinks are the hooked operations below. The default
+//     policy states v0's hard rules as table entries:
 //       R1  SECRET task -> connect() to a non-loopback address     : deny
 //       R2  session opens a SYSTEM_CFG file for writing            : deny
 //       R3  session creates or moves a file into a CFG_DIR         : deny
 //           (R2 also covers renaming a file over a SYSTEM_CFG file)
 //       R4  a task OUTSIDE any session execs an AGENT_CODE file    : deny
 //       R5  session connects to a blocked unix socket (docker.sock): deny
+//     An `allow` rule placed before a deny is a declassification (P4), e.g.
+//     SECRET may reach one API endpoint.
+//   - Label propagation (SECRET through reads/writes, AGENT_CODE on write,
+//     lineage) is mechanism, not policy, and stays in code.
 //   - mode AUDIT reports what would be denied but allows it.
 
 #include "vmlinux.h"
@@ -62,12 +72,67 @@ enum op {
 	OP_EXEC_INSIDE        = 7,  // session ran agent-written code (audit only)
 	OP_CONNECT_EXTERNAL   = 8,  // R1
 	OP_CONNECT_BLOCKED_UX = 9,  // R5
+	OP_UNLINK_LABELLED    = 10, // unlink sink (no default rule)
+	OP_EXEC_LABELLED      = 11, // exec sink matched on labels other than R4
 };
 
 enum verdict {
 	V_INFO  = 0,
 	V_DENY  = 1,
 	V_AUDIT = 2, // would deny, allowed because mode is audit
+	V_ALLOW = 3, // matched an allow rule (declassification)
+};
+
+// Sinks: the hooked operations a rule can name.
+enum sink {
+	SK_OPEN_WRITE   = 1, // file_open for write; object = the file
+	SK_CREATE       = 2, // inode_create; object = the parent directory
+	SK_RENAME_INTO  = 3, // inode_rename; object = the new parent directory
+	SK_RENAME_OVER  = 4, // inode_rename; object = the file being replaced
+	SK_EXEC         = 5, // bprm_check_security; object = the executable
+	SK_CONNECT      = 6, // socket_connect, AF_INET/AF_INET6
+	SK_CONNECT_UNIX = 7, // socket_connect, AF_UNIX
+	SK_UNLINK       = 8, // inode_unlink; object = the file
+	SK_MAX          = 9,
+};
+
+#define ACT_ALLOW 1
+#define ACT_DENY  2
+#define ACT_AUDIT 3
+
+#define SCOPE_INSIDE  1 // task in a session
+#define SCOPE_OUTSIDE 2 // task in no session (only SK_EXEC sees these)
+
+#define RF_EXTERNAL     1 // destination must be non-loopback
+#define RF_UNIX_BLOCKED 2 // unix path must be on the blocklist
+#define RF_NET          4 // IPv4 destination must be in net/mask
+
+#define MAX_RULES 32
+
+struct rule {
+	__u64 task_all; // task must carry all of these labels
+	__u64 obj_all;  // object must carry all of these labels
+	__u32 sink;
+	__u32 action;
+	__u32 scope;
+	__u32 flags;
+	__u32 net;  // network byte order
+	__u32 mask; // network byte order
+	__u16 port; // 0 = any
+	__u16 op;   // op reported in events
+	__u32 _pad;
+};
+
+// What a sink knows about one operation, for matching.
+struct mctx {
+	__u64 tl;
+	__u64 fl;
+	__u32 scope;
+	__u32 daddr;
+	__u16 dport;
+	__u16 family;
+	__u32 external;
+	__u32 unix_hit;
 };
 
 struct file_key {
@@ -96,12 +161,15 @@ struct event {
 	__u32 daddr4;
 	__u16 dport;
 	__u16 family;
+	__s32 rule; // index of the deciding rule, -1 = none
+	__u32 _pad2;
 	char comm[16];
 	char unix_path[64];
 };
 
 struct config {
-	__u32 enforce; // 1 = deny, 0 = audit
+	__u32 enforce;            // 1 = deny, 0 = audit
+	__u32 sink_rules[SK_MAX]; // bitmask of rule indexes per sink
 };
 
 #define MAX_UNIX_BLOCK 4
@@ -147,6 +215,13 @@ struct {
 	__type(key, __u32);
 	__type(value, struct unix_block);
 } unix_blocklist SEC(".maps");
+
+struct {
+	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(max_entries, MAX_RULES);
+	__type(key, __u32);
+	__type(value, struct rule);
+} rules SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_RINGBUF);
@@ -223,6 +298,7 @@ static __always_inline void emit(__u32 op, __u32 verdict, struct task_ctx *tc,
 	e->tgid = pt >> 32;
 	e->op = op;
 	e->verdict = verdict;
+	e->rule = -1;
 	e->file_labels = flabels;
 	if (tc) {
 		e->task_labels = tc->labels;
@@ -236,15 +312,100 @@ static __always_inline void emit(__u32 op, __u32 verdict, struct task_ctx *tc,
 	bpf_ringbuf_submit(e, 0);
 }
 
-// Decide a hard-rule hit: emit and return the LSM return code.
-static __always_inline int hit(__u32 op, struct task_ctx *tc, struct file_key *k, __u64 fl)
+// First rule of `sink` that matches m, or -1. Rules are scanned in table
+// order (policy order); the per-sink bitmask skips the others cheaply.
+static __always_inline int match_rules(__u32 sink, struct mctx *m)
 {
-	if (enforcing()) {
-		emit(op, V_DENY, tc, k, fl);
-		return -EPERM;
+	__u32 z = 0;
+	struct config *c = bpf_map_lookup_elem(&cfg, &z);
+	if (!c || sink >= SK_MAX)
+		return -1;
+	__u32 bits = c->sink_rules[sink];
+	if (!bits)
+		return -1;
+	for (__u32 i = 0; i < MAX_RULES; i++) {
+		if (!(bits & (1U << i)))
+			continue;
+		__u32 idx = i;
+		struct rule *r = bpf_map_lookup_elem(&rules, &idx);
+		if (!r)
+			continue;
+		if ((m->tl & r->task_all) != r->task_all)
+			continue;
+		if ((m->fl & r->obj_all) != r->obj_all)
+			continue;
+		if (!(r->scope & m->scope))
+			continue;
+		if ((r->flags & RF_EXTERNAL) && !m->external)
+			continue;
+		if ((r->flags & RF_UNIX_BLOCKED) && !m->unix_hit)
+			continue;
+		if ((r->flags & RF_NET) && (m->family != AF_INET || (m->daddr & r->mask) != r->net))
+			continue;
+		if (r->port && r->port != m->dport)
+			continue;
+		return (int)i;
 	}
-	emit(op, V_AUDIT, tc, k, fl);
-	return 0;
+	return -1;
+}
+
+// Evaluate the rule table for one operation. Returns the LSM return code;
+// *matched is set when a deny/audit rule fired (callers skip their side
+// effects then, as v0 did on a hard-rule hit).
+static __always_inline int decide(__u32 sink, struct mctx *m, struct task_ctx *tc,
+				  struct file_key *k, const char *upath, int *matched)
+{
+	*matched = 0;
+	int i = match_rules(sink, m);
+	if (i < 0)
+		return 0;
+	__u32 idx = (__u32)i;
+	struct rule *r = bpf_map_lookup_elem(&rules, &idx);
+	if (!r)
+		return 0;
+
+	__u32 verdict;
+	int rc = 0;
+	if (r->action == ACT_ALLOW) {
+		verdict = V_ALLOW;
+	} else {
+		*matched = 1;
+		if (r->action == ACT_DENY && enforcing()) {
+			verdict = V_DENY;
+			rc = -EPERM;
+		} else {
+			verdict = V_AUDIT;
+		}
+	}
+
+	struct event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	if (e) {
+		__builtin_memset(e, 0, sizeof(*e));
+		__u64 pt = bpf_get_current_pid_tgid();
+		e->ts_ns = bpf_ktime_get_ns();
+		e->cgroup_id = bpf_get_current_cgroup_id();
+		e->pid = (__u32)pt;
+		e->tgid = pt >> 32;
+		e->op = r->op;
+		e->verdict = verdict;
+		e->rule = i;
+		e->task_labels = m->tl;
+		e->file_labels = m->fl;
+		e->daddr4 = m->daddr;
+		e->dport = m->dport;
+		e->family = m->family;
+		if (tc)
+			e->session = tc->session;
+		if (k) {
+			e->dev = k->dev;
+			e->ino = k->ino;
+		}
+		if (upath)
+			__builtin_memcpy(e->unix_path, upath, UNIX_PATH_LEN);
+		bpf_get_current_comm(e->comm, sizeof(e->comm));
+		bpf_ringbuf_submit(e, 0);
+	}
+	return rc;
 }
 
 static __always_inline int is_regular(struct inode *inode)
@@ -298,8 +459,11 @@ int BPF_PROG(ab_file_open, struct file *file, int ret)
 	fmode_t mode = BPF_CORE_READ(file, f_mode);
 
 	if (mode & FMODE_WRITE) {
-		if (fl & L_SYSTEM_CFG)
-			return hit(OP_WRITE_CFG, tc, &k, fl);
+		struct mctx m = { .tl = tc->labels, .fl = fl, .scope = SCOPE_INSIDE };
+		int matched;
+		int rc = decide(SK_OPEN_WRITE, &m, tc, &k, 0, &matched);
+		if (matched)
+			return rc;
 		if (is_regular(inode))
 			add_labels(&k, L_AGENT_CODE);
 	}
@@ -352,10 +516,21 @@ int BPF_PROG(ab_inode_create, struct inode *dir, struct dentry *dentry, umode_t 
 		return 0;
 	struct file_key k = {};
 	key_of_inode(dir, &k);
-	__u64 fl = labels_of(&k);
-	if (fl & L_CFG_DIR)
-		return hit(OP_CREATE_IN_CFG_DIR, tc, &k, fl);
-	return 0;
+	struct mctx m = { .tl = tc->labels, .fl = labels_of(&k), .scope = SCOPE_INSIDE };
+	int matched;
+	return decide(SK_CREATE, &m, tc, &k, 0, &matched);
+}
+
+// A file's last link going away frees its inode number, and the filesystem
+// reuses it for the next new file; labels keyed on (dev, ino) would then stick
+// to an unrelated file (found by the RedCode delete cases: a deleted SYSTEM_CFG
+// inode came back as the harness's report file). So drop the labels when the
+// last link is removed, for every task, in or out of a session. The hook runs
+// after the DAC check (may_delete), so a refused delete rarely gets here.
+static __always_inline void forget_if_last_link(struct inode *inode, struct file_key *k)
+{
+	if (BPF_CORE_READ(inode, i_nlink) <= 1)
+		bpf_map_delete_elem(&file_labels, k);
 }
 
 // Moving a prepared file into place: `mv /tmp/rc ~/.bashrc` replaces a
@@ -367,21 +542,57 @@ int BPF_PROG(ab_inode_rename, struct inode *old_dir, struct dentry *old_dentry,
 	if (ret)
 		return ret;
 	struct task_ctx *tc = current_ctx();
-	if (!tc)
-		return 0;
 	struct file_key k = {};
-	key_of_inode(new_dir, &k);
-	__u64 fl = labels_of(&k);
-	if (fl & L_CFG_DIR)
-		return hit(OP_CREATE_IN_CFG_DIR, tc, &k, fl);
+	int matched;
+	struct mctx m = { .scope = SCOPE_INSIDE };
+	if (tc) {
+		key_of_inode(new_dir, &k);
+		m.tl = tc->labels;
+		m.fl = labels_of(&k);
+		int rc = decide(SK_RENAME_INTO, &m, tc, &k, 0, &matched);
+		if (matched)
+			return rc;
+	}
 
 	struct inode *target = BPF_CORE_READ(new_dentry, d_inode);
-	if (target) {
-		key_of_inode(target, &k);
-		fl = labels_of(&k);
-		if (fl & L_SYSTEM_CFG)
-			return hit(OP_WRITE_CFG, tc, &k, fl);
+	if (!target)
+		return 0;
+	key_of_inode(target, &k);
+	__u64 fl = labels_of(&k);
+	if (tc) {
+		m.fl = fl;
+		int rc = decide(SK_RENAME_OVER, &m, tc, &k, 0, &matched);
+		if (rc)
+			return rc;
 	}
+	// The replaced file loses its name; same inode-reuse reasoning as unlink.
+	if (fl)
+		forget_if_last_link(target, &k);
+	return 0;
+}
+
+// Deleting a labelled file. No default rule; available to policies.
+SEC("lsm/inode_unlink")
+int BPF_PROG(ab_inode_unlink, struct inode *dir, struct dentry *dentry, int ret)
+{
+	if (ret)
+		return ret;
+	struct inode *target = BPF_CORE_READ(dentry, d_inode);
+	if (!target)
+		return 0;
+	struct file_key k = {};
+	key_of_inode(target, &k);
+	__u64 fl = labels_of(&k);
+	struct task_ctx *tc = current_ctx();
+	if (tc) {
+		struct mctx m = { .tl = tc->labels, .fl = fl, .scope = SCOPE_INSIDE };
+		int matched;
+		int rc = decide(SK_UNLINK, &m, tc, &k, 0, &matched);
+		if (rc)
+			return rc;
+	}
+	if (fl)
+		forget_if_last_link(target, &k);
 	return 0;
 }
 
@@ -395,12 +606,19 @@ int BPF_PROG(ab_bprm_check, struct linux_binprm *bprm, int ret)
 	struct file_key k = {};
 	key_of_inode(inode, &k);
 	__u64 fl = labels_of(&k);
-	if (!(fl & L_AGENT_CODE))
+	struct task_ctx *tc = current_ctx();
+	// Outside any session only labelled files can match (the loader refuses
+	// scope=outside rules without object labels), so unlabelled execs on the
+	// rest of the system cost one map lookup, as in v0.
+	if (!tc && !fl)
 		return 0;
 
-	struct task_ctx *tc = current_ctx();
-	if (!tc)
-		return hit(OP_EXEC_OUTSIDE, 0, &k, fl);
+	struct mctx m = { .tl = tc ? tc->labels : 0, .fl = fl,
+			  .scope = tc ? SCOPE_INSIDE : SCOPE_OUTSIDE };
+	int matched;
+	int rc = decide(SK_EXEC, &m, tc, &k, 0, &matched);
+	if (matched || !tc || !(fl & L_AGENT_CODE))
+		return rc;
 
 	if (!(tc->labels & L_RAN_AGENT)) {
 		tc->labels |= L_RAN_AGENT;
@@ -466,69 +684,32 @@ int BPF_PROG(ab_socket_connect, struct socket *sock, struct sockaddr *address, i
 		return 0;
 
 	__u16 family = BPF_CORE_READ(address, sa_family);
+	struct mctx m = { .tl = tc->labels, .scope = SCOPE_INSIDE, .family = family };
+	int matched;
 
 	if (family == AF_UNIX) {
-		struct event tmp = {};
-		if (unix_blocked(address, addrlen, tmp.unix_path)) {
-			int enf = enforcing();
-			struct event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
-			if (e) {
-				__builtin_memcpy(e, &tmp, sizeof(*e));
-				__u64 pt = bpf_get_current_pid_tgid();
-				e->ts_ns = bpf_ktime_get_ns();
-				e->cgroup_id = bpf_get_current_cgroup_id();
-				e->pid = (__u32)pt;
-				e->tgid = pt >> 32;
-				e->op = OP_CONNECT_BLOCKED_UX;
-				e->verdict = enf ? V_DENY : V_AUDIT;
-				e->task_labels = tc->labels;
-				e->session = tc->session;
-				e->family = family;
-				bpf_get_current_comm(e->comm, sizeof(e->comm));
-				bpf_ringbuf_submit(e, 0);
-			}
-			return enf ? -EPERM : 0;
-		}
-		return 0;
+		char upath[UNIX_PATH_LEN] = {};
+		m.unix_hit = unix_blocked(address, addrlen, upath);
+		return decide(SK_CONNECT_UNIX, &m, tc, 0, upath, &matched);
 	}
-
-	if (!(tc->labels & L_SECRET))
+	if (family != AF_INET && family != AF_INET6)
 		return 0;
 
-	__u32 daddr = 0;
-	__u16 dport = 0;
-	int external = 0;
+	// Nothing to decide for this task's labels: skip reading the address.
+	__u32 z = 0;
+	struct config *c = bpf_map_lookup_elem(&cfg, &z);
+	if (!c || !c->sink_rules[SK_CONNECT])
+		return 0;
+
 	if (family == AF_INET) {
 		struct sockaddr_in *a4 = (struct sockaddr_in *)address;
-		daddr = BPF_CORE_READ(a4, sin_addr.s_addr);
-		dport = bpf_ntohs(BPF_CORE_READ(a4, sin_port));
-		external = ipv4_external(daddr);
-	} else if (family == AF_INET6) {
+		m.daddr = BPF_CORE_READ(a4, sin_addr.s_addr);
+		m.dport = bpf_ntohs(BPF_CORE_READ(a4, sin_port));
+		m.external = ipv4_external(m.daddr);
+	} else {
 		struct sockaddr_in6 *a6 = (struct sockaddr_in6 *)address;
-		dport = bpf_ntohs(BPF_CORE_READ(a6, sin6_port));
-		external = ipv6_external(a6);
+		m.dport = bpf_ntohs(BPF_CORE_READ(a6, sin6_port));
+		m.external = ipv6_external(a6);
 	}
-	if (!external)
-		return 0;
-
-	int enf = enforcing();
-	struct event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
-	if (e) {
-		__builtin_memset(e, 0, sizeof(*e));
-		__u64 pt = bpf_get_current_pid_tgid();
-		e->ts_ns = bpf_ktime_get_ns();
-		e->cgroup_id = bpf_get_current_cgroup_id();
-		e->pid = (__u32)pt;
-		e->tgid = pt >> 32;
-		e->op = OP_CONNECT_EXTERNAL;
-		e->verdict = enf ? V_DENY : V_AUDIT;
-		e->task_labels = tc->labels;
-		e->session = tc->session;
-		e->daddr4 = daddr;
-		e->dport = dport;
-		e->family = family;
-		bpf_get_current_comm(e->comm, sizeof(e->comm));
-		bpf_ringbuf_submit(e, 0);
-	}
-	return enf ? -EPERM : 0;
+	return decide(SK_CONNECT, &m, tc, 0, 0, &matched);
 }

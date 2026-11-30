@@ -1,0 +1,5 @@
+# Declassification (P4) for one endpoint: SECRET may reach the project's own API.
+# Passed BEFORE default.policy (first match wins), e.g.
+#   agentbox --policy declassify-api.policy --policy default.policy -- ...
+# API_IP / API_PORT come from the loader's environment.
+rule API allow connect task=SECRET dest=${API_IP}/32 port=${API_PORT}
