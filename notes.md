@@ -165,3 +165,10 @@
   AgentTrust 14, srt 0, ActPlane 176, agentbox default 116 (misses all exfil of unlabelled /etc,/proc
   files and all deletes; stops all .bashrc), agentbox with per-case target labels + unlink rule 0
   (oracle labels). Full tables in the report doc, "Iteration 2".
+
+## 2026-11-30 twin evaluation: user approvals
+- srt baseline: sysctl kernel.apparmor_restrict_unprivileged_userns=0 only while srt runs, restored to 1 right after (approved again).
+- Real agent runs with the claude CLI on the VM (user's quota), fake credentials and local services only (approved, ~50-100 tasks).
+- Limit-test cases for the twin's known weak spots (one-bit leak, noise-mask laundering, secret copied through the agent's output) may be written; fake secrets, local servers only (approved; lifts the "no new attack cases" rule for this set).
+- BashArena / Docker: skipped for now.
+- Already done without host changes: private network namespaces abtwin{R,S,T1,T2} (ip netns), sk_lookup BPF attached to them, /run/abtwin broker sockets.

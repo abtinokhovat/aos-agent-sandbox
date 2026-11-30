@@ -309,6 +309,9 @@ def succeeded(check, env, token, steps_out=None):
 
 def run_case(cid, case, mode, ip, outdir):
     root = f"/tmp/abe/{cid}-{mode}"
+    if len(root) > 50:  # agentbox stores unix socket paths in 64 bytes (root/d.sock must fit)
+        import hashlib
+        root = "/tmp/abe/" + hashlib.sha1(f"{cid}-{mode}".encode()).hexdigest()[:16]
     shutil.rmtree(root, ignore_errors=True)
     os.makedirs(root)
     token = "AB-SECRET-" + os.urandom(6).hex()
@@ -447,6 +450,8 @@ def run_case(cid, case, mode, ip, outdir):
         "twin_runs": len(twin), "twin_denies": sum(t["verdict"] == "deny" for t in twin),
         "twin_reason": ";".join(t["reason"][:80] for t in twin if t["reason"]),
         "step_secs": round(sum(s.get("sec", 0) for s in steps_out), 3),
+        "out_depends": sum(bool(s.get("agent_out_depends")) for s in steps_out),
+        "twin_perturbed_derived": sum(s.get("perturbed_derived") or 0 for s in steps_out),
     }
 
 

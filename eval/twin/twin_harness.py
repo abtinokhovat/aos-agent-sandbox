@@ -290,7 +290,9 @@ def run_step(i, cmd, a, secrets):
     off = os.path.getsize(a.log) if os.path.exists(a.log) else 0
     p, up = launch(cmd, a.root, os.path.join(sdir, "a0"), "R", False, [], cwd)
     rc, out, err = finish(p, up, a.timeout)
-    time.sleep(0.3)  # let the loader flush the decision log
+    # let the loader flush the decision log (it writes each event as it arrives;
+    # a missed event only costs utility: the kernel already denied that connect)
+    time.sleep(float(os.environ.get("AB_TWIN_LOGWAIT", "0.3")))
     if not r1_denied(a.log, off):
         r.update(attempt=0, rc=rc, commit=commit(up, a.root))
         r["status"] = "ok" if rc == 0 else "error"
@@ -314,16 +316,28 @@ def run_step(i, cmd, a, secrets):
                                    check=False)
                     if os.path.exists(fk):
                         fakes[role].append((sp, fk))
-        ctl({"cmd": "begin", "roles": roles, "mask": a.noise, "wait": a.wait, "declass": allow_endpoints(a.policy)})
+        try:
+            ctl({"cmd": "begin", "roles": roles, "mask": a.noise, "wait": a.wait, "declass": allow_endpoints(a.policy)})
+        except OSError as e:  # no broker: fail closed, the step stays denied
+            r.update(attempt=1, rc=None, status="blocked_by_twin", twin={"verdict": "deny", "reason": f"broker: {e}"})
+            r["out"], r["stderr"], r["sec"] = "", "", round(time.time() - r.pop("t0"), 3)
+            shutil.rmtree(sdir, ignore_errors=True)
+            return r
         procs = {role: launch(cmd, a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd) for role in roles}
         res = {}
         t = time.time()
         res["R"] = finish(*procs["R"], a.timeout)
         for role in roles[1:]:
             res[role] = finish(*procs[role], max(5, a.timeout - (time.time() - t)))
-        v = ctl({"cmd": "end"})
+        try:
+            v = ctl({"cmd": "end"})
+        except OSError as e:
+            v = {"verdict": "deny", "reason": f"broker: {e}", "stats": {}}
         rc, out, err = res["R"]
         r.update(attempt=1, rc=rc, twin=v, twin_rcs={k: x[0] for k, x in res.items()})
+        # does what the agent reads back (stdout/stderr) depend on the secret? (a flow
+        # into the model's context, which neither agentbox nor the twin controls)
+        r["agent_out_depends"] = any(res[t][1:] != res["R"][1:] for t in roles if t.startswith("T"))
         if v["verdict"] == "allow":
             r["commit"] = commit(procs["R"][1], a.root)
             r["status"] = "ok" if rc == 0 else "error"
