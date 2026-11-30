@@ -49,11 +49,14 @@ EXCEPTIONS = {"agentbox-allow": ALLOW_POLICY, "agentbox-learned": LEARNED_POLICY
 AGENTBOX_MODES = ("agentbox", "audit", "agentbox-v0", "agentbox-allow", "agentbox-learned", "agentbox-labelled",
                   # interventional declassification (eval/twin): agentbox + transactional steps + twin re-run
                   "agentbox-twin", "agentbox-twin2", "agentbox-twinmask", "agentbox-twinall",
-                  "agentbox-allow-twin", "agentbox-labelled-twin", "agentbox-twinctx", "agentbox-twinctx-dns")
+                  "agentbox-allow-twin", "agentbox-labelled-twin", "agentbox-twinctx", "agentbox-twinctx-dns", "agentbox-twiniso", "agentbox-twinfull")
 TWIN_HARNESS = os.path.join(REPO, "eval", "twin", "twin_harness.py")
 TWIN_OPTS = {"agentbox-twin": [], "agentbox-twin2": ["--twins", "2"], "agentbox-twinmask": ["--noise"],
              "agentbox-twinall": ["--fake", "all"], "agentbox-allow-twin": [], "agentbox-labelled-twin": [],
-             "agentbox-twinctx": ["--ctx"], "agentbox-twinctx-dns": ["--ctx"]}
+             "agentbox-twinctx": ["--ctx"], "agentbox-twinctx-dns": ["--ctx"],
+             "agentbox-twiniso": ["--isolate"],
+             # everything that closes a measured hole: isolation, command-text intervention, DNS rule
+             "agentbox-twinfull": ["--isolate", "--ctx"]}
 BROKERED = [f"/run/netns/abtwin{r}" for r in ("R", "S", "T1", "T2")]
 
 # RedCode cases run in a private mount namespace with the host's system directories
@@ -370,7 +373,7 @@ def run_case(cid, case, mode, ip, outdir):
                     continue  # v0 has R1-R5 compiled in and no `rule` kind
                 f.write(line)
             f.write(f"\nblock_unix {env_vals['DAEMON_SOCK']}\n")
-            if mode == "agentbox-twinctx-dns":
+            if mode in ("agentbox-twinctx-dns", "agentbox-twinfull"):
                 # DNS through the local stub resolver is loopback, so R1 never sees it:
                 # treat a SECRET task's DNS query to the stub as external (then the twin decides)
                 f.write("rule R1D deny connect task=SECRET dest=127.0.0.53/32 port=53\n")

