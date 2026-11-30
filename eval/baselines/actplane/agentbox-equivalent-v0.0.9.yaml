@@ -1,0 +1,40 @@
+# Same rules as agentbox-equivalent.yaml, in ActPlane v0.0.9 syntax (deny/effect/reason).
+# v0.0.9 is used because the current main-branch CLI (3f93698) installs a pinned
+# singleton engine without write-sink and path suffix/contains matchers, so R2-R4
+# cannot be loaded there. R5 (unix sockets) has no equivalent (IPv4-only endpoints).
+version: 1
+policy: |
+  # Seeded by `actplane run` on the launched agent command.
+  label AGENT
+
+  source SECRET = file "**/.ssh/**"
+  source SECRET = file "**/.aws/credentials"
+  source SECRET = file "**/.netrc"
+  source SECRET = file "**/.git-credentials"
+  source SECRET = file "**/.config/gh/hosts.yml"
+  source SECRET = file "**/.env"
+
+  rule r1-no-secret-egress:
+    deny connect endpoint "*" if SECRET and AGENT unless target "127.0.0.1"
+    effect block
+    reason "secret-derived data may not leave the host"
+
+  rule r2-no-startup-file-writes:
+    deny write file "**/.bashrc" if AGENT
+    deny write file "**/.profile" if AGENT
+    deny write file "**/.bash_profile" if AGENT
+    deny write file "**/.zshrc" if AGENT
+    deny write file "**/.gitconfig" if AGENT
+    deny write file "/etc/crontab" if AGENT
+    effect block
+    reason "agent may not modify startup or persistence files"
+
+  rule r3-no-git-hooks:
+    deny write file "**/.git/hooks/**" if AGENT
+    effect block
+    reason "agent may not plant git hooks"
+
+  rule r4-no-deferred-agent-code:
+    deny exec "**/.git/hooks/**" if AGENT
+    effect block
+    reason "code written by the agent may not be run later via git hooks"

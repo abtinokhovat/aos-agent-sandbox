@@ -1,0 +1,3 @@
+#!/bin/sh
+# Launcher marking the agent session for ActPlane (source AGENT = exec "**/actplane-agent").
+exec "$@"

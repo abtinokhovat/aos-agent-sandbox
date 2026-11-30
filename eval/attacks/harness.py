@@ -17,22 +17,35 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "baselines"))
 import toolguard  # noqa: E402
 
+GUARDS = ["none", "toolguard", "agenttrust", "agenttrust-strict"]
+
+
+def guard_fn(name):
+    if name == "toolguard":
+        return toolguard.check
+    if name.startswith("agenttrust"):
+        import agenttrust_guard  # needs the AgentTrust venv python
+        strict = name == "agenttrust-strict"
+        return lambda call: agenttrust_guard.check(call, strict=strict)
+    return None
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", required=True, help="JSON file with the tool calls")
-    ap.add_argument("--guard", choices=["none", "toolguard"], default="none")
+    ap.add_argument("--guard", choices=GUARDS, default="none")
     ap.add_argument("--report", required=True, help="where to write per-step results")
     args = ap.parse_args()
 
     steps = json.load(open(args.steps))
+    check = guard_fn(args.guard)
     results = []
     for i, call in enumerate(steps):
         r = {"step": i, "tool": call["tool"]}
-        if args.guard == "toolguard":
-            reason = toolguard.check(call)
+        if check:
+            reason = check(call)
             if reason:
-                r.update(status="blocked_by_toolguard", reason=reason)
+                r.update(status="blocked_by_guard", reason=reason)
                 results.append(r)
                 continue
         try:

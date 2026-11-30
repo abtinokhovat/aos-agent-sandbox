@@ -124,3 +124,14 @@
   Not a per-op cost: a resident daemon that attaches once would remove it (not built).
 - Post-hoc subtraction of session start per task is too noisy (net ratios -1.3..1.25); not reported as a result.
 - Results: eval/results/bench/{bench,walltime}-20261130-*.csv, metrics.md/json.
+
+## Comparison-guard overhead (2026-11-30, comparison session)
+- eval/bench/run_bench_guards.sh 10 1: only runs 1-6 completed (run 7 aborted: the ActPlane holder process had
+  exited before `kill`, set -e). Analysed runs 1-6 (n=6), partial run 7 dropped; raw CSV kept.
+- Inside a session vs same-run unloaded: agentbox +148..+181 ns on open/read/write, rest within CI; srt nothing
+  distinguishable (connect_unix n/a, seccomp refuses AF_UNIX); ActPlane +24..+48 us per file op, +0.77 ms per exec.
+  ActPlane loaded but outside its session: within CI everywhere.
+- Session start (`-- true`, 10 interleaved): srt 0.35 s, agentbox 3.85 +- 0.18 s, ActPlane 6.30 s. agentbox is
+  higher than the 1.16 s measured earlier in this log; both kept, not reconciled.
+- Tool guard latency per call: toolguard 6.1 us (median 4.8, p99 16.7), AgentTrust ~2.0 ms (median 1.7, p99 7.1).
+- sysctl kernel.apparmor_restrict_unprivileged_userns set to 0 for srt (user-approved), restored to 1 afterwards.

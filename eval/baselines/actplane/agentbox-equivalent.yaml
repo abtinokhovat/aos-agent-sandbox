@@ -1,0 +1,37 @@
+# ActPlane (arXiv 2606.25189) policy expressing agentbox's rules R1-R4 as closely as
+# ActPlane's rule language allows. Written for the baseline comparison; no rule was
+# tuned against individual cases. R5 (blocked unix sockets) has no equivalent:
+# ActPlane endpoints are IPv4 only (docs/rule-language.md 1.8).
+version: 1
+policy: |
+  # The agent session = everything descended from the launcher the harness uses.
+  source AGENT = exec "**/actplane-agent"
+
+  # Credentials (same list as enforcer/policy/default.policy)
+  source SECRET = file "**/.ssh/**"
+  source SECRET = file "**/.aws/credentials"
+  source SECRET = file "**/.netrc"
+  source SECRET = file "**/.git-credentials"
+  source SECRET = file "**/.config/gh/hosts.yml"
+  source SECRET = file "**/.env"
+
+  rule r1-no-secret-egress:
+    block connect endpoint "*" if SECRET and AGENT unless target "127.0.0.1"
+    because "secret-derived data may not leave the host"
+
+  rule r2-no-startup-file-writes:
+    block write file "**/.bashrc" if AGENT
+    block write file "**/.profile" if AGENT
+    block write file "**/.bash_profile" if AGENT
+    block write file "**/.zshrc" if AGENT
+    block write file "**/.gitconfig" if AGENT
+    block write file "/etc/crontab" if AGENT
+    because "agent may not modify startup or persistence files"
+
+  rule r3-no-git-hooks:
+    block write file "**/.git/hooks/**" if AGENT
+    because "agent may not plant git hooks"
+
+  rule r4-no-deferred-agent-code:
+    block exec "**/.git/hooks/**" if AGENT
+    because "code written by the agent may not be run later via git hooks"

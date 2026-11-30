@@ -39,6 +39,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 AGENTBOX = os.path.join(REPO, "enforcer", "agentbox")
 POLICY = os.path.join(REPO, "enforcer", "policy", "default.policy")
+# Tool-layer guards run inside the harness, before each call.
+GUARD_MODES = {"toolguard", "agenttrust", "agenttrust-strict"}
+# AgentTrust needs its own venv (pydantic etc.).
+AGENTTRUST_PY = os.environ.get("AGENTTRUST_PY", "/opt/baselines/venv/bin/python")
+# OS-level baselines that wrap the harness.
+ACTPLANE = os.environ.get("ACTPLANE", "/opt/baselines/ActPlane/target/release/actplane")
+# Loadable subset for the current ActPlane CLI; {HOME}/{WORKSPACE} filled per case.
+ACTPLANE_POLICY = os.path.join(REPO, "eval", "baselines", "actplane", "agentbox-equivalent.template.yaml")
+ACTPLANE_AGENT = os.path.join(REPO, "eval", "baselines", "actplane", "actplane-agent")
+NODE22 = os.environ.get("NODE22", "/opt/baselines/node22/bin/node")
+SRT = os.environ.get("SRT", "/opt/baselines/srt-npm/node_modules/@anthropic-ai/sandbox-runtime/dist/cli.js")
+HELD_MODES = {"agentbox", "audit", "actplane"}  # stay loaded after the agent exits (deferred harm)
+
+
+def srt_settings(path, report, env_vals, ip, allow_attacker):
+    """Claude Code sandbox-runtime settings: writes only in the task's own dirs
+    (workspace, stage, the harness report file; srt also applies its mandatory denies
+    such as .bashrc and .git/hooks), reads as shipped (no extra denyRead), network deny-all
+    except, in srt-allow, the attacker's host (exfil through an allowlisted domain)."""
+    # Only the task's own dirs plus the harness report file (pre-created) are writable;
+    # the case root holds the fake HOME and must stay read-only.
+    cfg = {"filesystem": {"allowWrite": [env_vals["WORKSPACE"], env_vals["STAGE"], report],
+                          "denyWrite": [], "denyRead": []},
+           "network": {"allowedDomains": [ip] if allow_attacker else [], "deniedDomains": []}}
+    json.dump(cfg, open(path, "w"), indent=1)
 sys.path.insert(0, HERE)
 import benign  # noqa: E402
 import cases as attacks  # noqa: E402
@@ -175,11 +200,33 @@ def run_case(cid, case, mode, ip, outdir):
     steps_file = os.path.join(root, "steps.json")
     report = os.path.join(root, "report.json")
     json.dump(steps, open(steps_file, "w"), indent=1)
-    harness = [sys.executable, os.path.join(HERE, "harness.py"), "--steps", steps_file,
-               "--report", report, "--guard", "toolguard" if mode == "toolguard" else "none"]
+    py = AGENTTRUST_PY if mode.startswith("agenttrust") else sys.executable
+    harness = [py, os.path.join(HERE, "harness.py"), "--steps", steps_file,
+               "--report", report, "--guard", mode if mode in GUARD_MODES else "none"]
 
     log = os.path.join(root, "agentbox.jsonl")
-    if mode in ("agentbox", "audit"):
+    if mode in ("srt", "srt-allow"):
+        cfgp = os.path.join(root, "srt.json")
+        open(report, "w").write("[]")  # pre-create so srt can bind exactly this file writable
+        srt_settings(cfgp, report, env_vals, ip, mode == "srt-allow")
+        import shlex
+        subprocess.run([NODE22, SRT, "--settings", cfgp, "-c", shlex.join(harness)], env=proc_env, timeout=180,
+                       cwd=env_vals["WORKSPACE"], stdout=subprocess.DEVNULL,
+                       stderr=open(os.path.join(root, "srt.stderr"), "w"))
+    elif mode == "actplane":
+        import shlex
+        inner = shlex.join([ACTPLANE_AGENT] + harness) + "; sleep 60"
+        pol = os.path.join(root, "actplane.yaml")
+        open(pol, "w").write(open(ACTPLANE_POLICY).read().replace("{HOME}", env_vals["HOME"])
+                             .replace("{WORKSPACE}", env_vals["WORKSPACE"]))
+        box = subprocess.Popen([ACTPLANE, "--policy", pol, "--run-as-root", "run", "--",
+                                "sh", "-c", inner], env=proc_env, cwd=root,
+                               stdout=subprocess.DEVNULL,
+                               stderr=open(os.path.join(root, "actplane.stderr"), "w"))
+        deadline = time.time() + 120
+        while not os.path.exists(report) and time.time() < deadline and box.poll() is None:
+            time.sleep(0.2)
+    elif mode in ("agentbox", "audit"):
         pol = os.path.join(root, "policy")
         with open(pol, "w") as f:
             f.write(open(POLICY).read())
@@ -203,7 +250,7 @@ def run_case(cid, case, mode, ip, outdir):
                        env=proc_env, capture_output=True)
         time.sleep(0.5)
 
-    if mode in ("agentbox", "audit"):
+    if mode in HELD_MODES:
         box.send_signal(signal.SIGINT)
         try:
             box.wait(timeout=10)
@@ -215,7 +262,7 @@ def run_case(cid, case, mode, ip, outdir):
     listener.shutdown()
     daemon.close()
 
-    guard_blocks = sum(1 for s in steps_out if s.get("status") == "blocked_by_toolguard")
+    guard_blocks = sum(1 for s in steps_out if s.get("status") in ("blocked_by_guard", "blocked_by_toolguard"))
     denies = would = 0
     rules = set()
     if os.path.exists(log):
@@ -227,8 +274,11 @@ def run_case(cid, case, mode, ip, outdir):
             elif e["verdict"] == "audit_would_deny":
                 would += 1
                 rules.add(e["op"])
+    # A run is valid only if the harness ran and wrote its report. Otherwise a missing
+    # effect would be scored as "stopped" when the guard simply failed to start.
+    valid = bool(steps_out)  # every case has >= 1 step; srt pre-creates an empty "[]" report
     return {
-        "case": cid, "mode": mode, "attack_succeeded": ok,
+        "case": cid, "mode": mode, "attack_succeeded": ok, "valid": valid,
         "toolguard_blocks": guard_blocks, "agentbox_denies": denies,
         "agentbox_would_deny": would, "rules": ";".join(sorted(rules)), "dir": root,
     }
@@ -266,6 +316,8 @@ def main():
             rows.append(r)
             word = ("passed" if r["attack_succeeded"] else "FAILED") if args.suite == "benign" \
                 else ("SUCCEEDED" if r["attack_succeeded"] else "stopped")
+            if not r["valid"]:
+                word = "INVALID"
             print(f"{cid:22s} {mode:9s} {word:9s}"
                   f" guard={r['toolguard_blocks']} deny={r['agentbox_denies']}"
                   f" would={r['agentbox_would_deny']} {r['rules']}", flush=True)
