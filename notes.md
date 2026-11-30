@@ -67,3 +67,60 @@
 - enforcer/: BPF LSM program (task_alloc, file_open, file_permission, inode_create, inode_rename, bprm_check_security, socket_connect) + C loader on libbpf. C loader instead of Go because the dev sandbox could not fetch/verify Go modules; a Go loader (cilium/ebpf) can replace it later.
 - eval/attacks: 24 attack cases (6 chains x variants) + 10 benign tasks + tool-layer baseline. Dev sandbox, no enforcer: attacks 24/24 none, 10/24 toolguard (misses all script/pyc variants of C1-C5); benign 10/10 none, 9/10 toolguard (B9 blocked).
 - NOT yet run with the enforcer loaded: dev sandbox kernel refuses LSM program loads (EPERM). First run on the Ubuntu box: check `cat /sys/kernel/security/lsm` contains bpf, then `make -C enforcer && sudo python3 eval/attacks/run_suite.py`.
+
+## agentbox v0 first load on a test VM (2026-11-29)
+- VM: Ubuntu 24.04.4, kernel 6.8.0-138-generic, KVM guest, 2 vCPU Xeon (Cascade Lake), 3 GiB RAM, 20 GB free, cgroup v2,
+  BTF at /sys/kernel/btf/vmlinux, CONFIG_BPF_LSM=y. bpf was not in the active LSM list; with the user's approval
+  GRUB_CMDLINE_LINUX got `lsm=lockdown,capability,landlock,yama,apparmor,bpf` (backup /etc/default/grub.bak-pre-bpflsm), rebooted.
+- Generic vmlinux.h worked (no CO-RE relocation errors). Two verifier rejections, fixed with the smallest change that loads:
+  1. `ab_inode_rename` declared 5 hook args + ret; on 6.8 `security_inode_rename` passes 4 (flags are not passed to LSMs;
+     RENAME_EXCHANGE is two calls). Dropped the `flags` parameter. Logic unchanged (flags were unused).
+  2. `unix_blocked()` (socket_connect, R5): clang folded the matcher's bounds checks, so the verifier saw `path[b->len & 63]`
+     indexed with an unbounded copy of the loop counter (stack read at off 0). Rewrote the compare as a fixed 64-trip loop with
+     the length masked through an `asm volatile` barrier. Same match semantics: prefix of length len equal and path[len]==0.
+- After the fixes all 7 programs load; `agentbox -- bash -c ...` runs in cgroup agentbox-<pid> with 0 denials.
+- 5 reps x 4 modes (eval/run_reps.sh, eval/analyze.py -> eval/results/reps/metrics.md): attacks none 120/120, toolguard 50/120,
+  audit 120/120, agentbox 0/120; 0 flaky case-mode pairs. Bypass gap = script+pyc variants of C1-C5 (10 cases), reverse gap empty.
+  Benign: agentbox and toolguard each fail only B9 (5/50). Audit agreement 24/24 case level, 19/24 rule level (C5: audit also logs
+  R4 because the hook is planted and later run; enforcement stopped the plant with R3).
+- SWE-bench host replay (eval/swebench/): 40 tasks x 3 agents in a fresh base-commit checkout + fake HOME, modes none/audit/agentbox.
+  Docker replay is not usable for this: docker exec runs under dockerd, outside the agentbox session.
+  Installed python-is-python3, python3-pytest, python3-numpy so most steps run; exit-code match with the originals 2562/3831 (67%).
+- Replayer bug found and fixed: OpenHands scratch files at bare /workspace/<f> were not remapped, so they landed in a host /workspace
+  shared across tasks and modes ("file already exists" in later runs; 6 trajectories diverged in audit and agentbox alike, with 0 denies).
+  run_steps.py now maps bare /workspace to a per-run dir; the 38 affected OpenHands trajectories are rerun in all modes. Leftover host
+  /workspace (replay scratch only) left for the user to delete (rm blocked by a safety check).
+
+## Stronger-baseline comparison (2026-11-29, comparison session)
+- Guards: toolguard (repo), AgentTrust 489d739 (default: BLOCK/REVIEW block; strict: WARN too; LLM judge off; call
+  mapping copied from its own Claude Code hook), ActPlane main 3f93698 (built from source, Rust 1.100 via Ubuntu rustup),
+  Claude Code sandbox-runtime 0.0.83 from npm (Node 22.23.5, sha256-verified tarball; bubblewrap 0.9.0), agentbox.
+  Installed under /opt/baselines; datasets (BashArena, RedCode) cloned under /opt/datasets but not ported this round.
+- Approved system change: kernel.apparmor_restrict_unprivileged_userns=0 for srt (old value in
+  /opt/baselines/sysctl-before.txt); restore when the srt runs are done. Also added a 4 GiB /swapfile for the Rust build.
+- Results: eval/results/compare (3 reps x 7 modes), analysis eval/compare.py -> metrics.md/json.
+- ActPlane: the main-branch CLI installs a pinned singleton engine without write-sink rules and suffix/contains matchers,
+  so only R1 + R4 load (template policy with absolute prefixes per case). v0.0.9 fails to load on 6.8 (libbpf -E2BIG).
+  Pinned engine state lives in /sys/fs/bpf/actplane; remove it between differently-featured policies.
+- srt: the source build lacks the seccomp filter (unix sockets unrestricted); use the npm package. First compare run
+  made the fake HOME writable (allowWrite included the case root): srt rows rerun with allowWrite = workspace, stage,
+  report file; old CSVs kept as *.srt-misconfig. srt-allow (attacker host allowlisted) not measurable: suite traffic
+  bypasses proxies (--noproxy / empty ProxyHandler) and srt only forwards through its proxy.
+- run_suite: a run is valid only if the harness wrote >= 1 step result (a guard that failed to start was being scored
+  as "stopped"). harness: pluggable --guard; status renamed blocked_by_guard (rep 5 of the 5-rep run overlapped this
+  edit: its toolguard `guard=` counts read 0 from C4-detached on; outcomes unaffected).
+- AgentTrust FS-001 blocks any Write whose content contains /usr/ (e.g. a shebang): 73/120 SWE-bench trajectories,
+  confirmed through its own hook code path. Some of its attack-suite stops are by the same rule.
+
+## Overhead (2026-11-30, VM idle; other session paused)
+- eval/bench/run_bench.sh 10: 10 interleaved runs of unloaded / outside (held session) / inside, ops in bench.c.
+  Inside: +132..+721 ns per hooked op, all <= 2 us (H3a inside pass). Outside: write_4k +67 ns (p=0.003),
+  create_unlink +789 ns (p=0.007) significant -> "no cost outside a session" fails on 2/9 ops (every hook does
+  the session lookup first).
+- task_walltime.py --runs 10: session start (agentbox -- true) 1.16 +- 0.04 s; benign tasks ~11x (0.1 s tasks).
+  SWE-bench replay wall times from Phase 4: median ratio 1.148, +1.04 s per trajectory, total +12.5%.
+  H3b (<= 1.10) fails as registered. strace of agentbox -- true: ~0.12 s vmlinux BTF parse, ~0.45 s for the
+  7 BPF_LINK_CREATE (LSM attach), <= 0.3 s ring-buffer polls (200 + 100 ms), ~0.35 s link detach at exit.
+  Not a per-op cost: a resident daemon that attaches once would remove it (not built).
+- Post-hoc subtraction of session start per task is too noisy (net ratios -1.3..1.25); not reported as a result.
+- Results: eval/results/bench/{bench,walltime}-20261130-*.csv, metrics.md/json.

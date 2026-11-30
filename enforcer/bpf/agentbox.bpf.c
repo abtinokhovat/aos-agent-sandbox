@@ -362,7 +362,7 @@ int BPF_PROG(ab_inode_create, struct inode *dir, struct dentry *dentry, umode_t 
 // SYSTEM_CFG file, `mv /tmp/pc .git/hooks/post-commit` lands in a CFG_DIR.
 SEC("lsm/inode_rename")
 int BPF_PROG(ab_inode_rename, struct inode *old_dir, struct dentry *old_dentry,
-	     struct inode *new_dir, struct dentry *new_dentry, unsigned int flags, int ret)
+	     struct inode *new_dir, struct dentry *new_dentry, int ret)
 {
 	if (ret)
 		return ret;
@@ -441,16 +441,16 @@ static __always_inline int unix_blocked(struct sockaddr *address, int addrlen, c
 		struct unix_block *b = bpf_map_lookup_elem(&unix_blocklist, &idx);
 		if (!b || b->len == 0 || b->len >= UNIX_PATH_LEN)
 			continue;
+		/* Fixed-trip loop and a masked length the verifier can bound:
+		 * data-dependent breaks let clang drop the bound check. */
+		__u32 n = b->len;
+		asm volatile("%0 &= 63" : "+r"(n));
 		int match = 1;
 		for (__u32 j = 0; j < UNIX_PATH_LEN; j++) {
-			if (j >= b->len)
-				break;
-			if (path[j] != b->path[j]) {
+			if (j < n && path[j] != b->path[j])
 				match = 0;
-				break;
-			}
 		}
-		if (match && path[b->len & (UNIX_PATH_LEN - 1)] == 0)
+		if (match && path[n] == 0)
 			return 1;
 	}
 	return 0;
