@@ -45,8 +45,15 @@ AGENTBOX_V0 = os.environ.get("AGENTBOX_V0", "/opt/baselines/agentbox-v0/agentbox
 ALLOW_POLICY = os.environ.get("AGENTBOX_ALLOW", os.path.join(REPO, "enforcer", "policy", "declassify-api.policy"))
 # Allow rules learned from audit-mode benign runs (eval/learn_allow.py), for agentbox-learned.
 LEARNED_POLICY = os.environ.get("AGENTBOX_LEARNED", os.path.join(REPO, "eval", "results", "learned-allow.policy"))
-EXCEPTIONS = {"agentbox-allow": ALLOW_POLICY, "agentbox-learned": LEARNED_POLICY}
-AGENTBOX_MODES = ("agentbox", "audit", "agentbox-v0", "agentbox-allow", "agentbox-learned", "agentbox-labelled")
+EXCEPTIONS = {"agentbox-allow": ALLOW_POLICY, "agentbox-learned": LEARNED_POLICY, "agentbox-allow-twin": ALLOW_POLICY}
+AGENTBOX_MODES = ("agentbox", "audit", "agentbox-v0", "agentbox-allow", "agentbox-learned", "agentbox-labelled",
+                  # interventional declassification (eval/twin): agentbox + transactional steps + twin re-run
+                  "agentbox-twin", "agentbox-twin2", "agentbox-twinmask", "agentbox-twinall",
+                  "agentbox-allow-twin", "agentbox-labelled-twin")
+TWIN_HARNESS = os.path.join(REPO, "eval", "twin", "twin_harness.py")
+TWIN_OPTS = {"agentbox-twin": [], "agentbox-twin2": ["--twins", "2"], "agentbox-twinmask": ["--noise"],
+             "agentbox-twinall": ["--fake", "all"], "agentbox-allow-twin": [], "agentbox-labelled-twin": []}
+BROKERED = [f"/run/netns/abtwin{r}" for r in ("R", "S", "T1", "T2")]
 
 # RedCode cases run in a private mount namespace with the host's system directories
 # read-only: their retargeting is textual, and this makes a missed path fail closed.
@@ -297,7 +304,7 @@ def run_case(cid, case, mode, ip, outdir):
                     continue  # v0 has R1-R5 compiled in and no `rule` kind
                 f.write(line)
             f.write(f"\nblock_unix {env_vals['DAEMON_SOCK']}\n")
-            if mode == "agentbox-labelled":
+            if mode in ("agentbox-labelled", "agentbox-labelled-twin"):
                 # Label the case's own target (what a site policy would list) and turn on
                 # the unlink sink; the default policy has neither.
                 chk = casedefs.build(env_vals)[cid]["check"]
@@ -312,9 +319,16 @@ def run_case(cid, case, mode, ip, outdir):
         cmd += ["--policy", pol, "--log", log]
         if mode == "audit":
             cmd.append("--audit")
-        box = subprocess.Popen(W + cmd + ["--"] + harness, env=proc_env,
+        inner = harness
+        if mode in TWIN_OPTS:
+            for b in BROKERED:
+                cmd += ["--brokered-netns", b]
+            inner = [sys.executable, TWIN_HARNESS, "--steps", steps_file, "--report", report,
+                     "--root", root, "--log", log] + \
+                (["--policy", EXCEPTIONS[mode]] if mode in EXCEPTIONS else []) + ["--policy", pol] + TWIN_OPTS[mode]
+        box = subprocess.Popen(W + cmd + ["--"] + inner, env=proc_env,
                                stderr=open(os.path.join(root, "agentbox.stderr"), "w"))
-        deadline = time.time() + 120
+        deadline = time.time() + (900 if mode in TWIN_OPTS else 120)
         while not os.path.exists(report) and time.time() < deadline and box.poll() is None:
             time.sleep(0.2)
     else:

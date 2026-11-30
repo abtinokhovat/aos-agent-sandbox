@@ -1,0 +1,365 @@
+"""agentbox-twin: the agent's tool executor with transactional steps and
+interventional declassification. Runs inside an agentbox session (enforce mode,
+started with --brokered-netns for the abtwin* namespaces, see netns.sh).
+
+Every bash tool call is one step:
+  attempt 0  run it in an overlay copy of the session root, normal network.
+             agentbox enforces as usual. If the kernel denied no connection
+             because of a secret (R1), commit the copy's changes and return.
+  attempt 1  otherwise discard the copy and run the step again as
+               R   the real run (real secrets), network only via the broker
+               S   (optional) the same again, noise reference for the mask
+               T1..Tk  twins whose secret files hold format-preserving fakes
+             in parallel, each in its own overlay and twin namespace. The
+             broker lets R's bytes out only where every twin sent the same.
+             Verdict allow -> commit R's copy and return R's result;
+             deny -> discard, return "blocked_by_twin".
+
+Commit keeps the kernel's view intact: files that already exist are written in
+place with cp (keeps the inode and its labels; a tainted copy propagates
+SECRET; writes to SYSTEM_CFG are denied as usual); new files and directories are
+renamed in (keeps the labels the kernel put on them, e.g. AGENT_CODE, SECRET;
+a rename into a CFG_DIR is denied as usual); whiteouts become unlinks.
+
+  twin_harness.py --steps S.json --report R.json --root DIR --policy P [--policy P2]
+                  --log agentbox.jsonl [--twins 1] [--noise] [--fake token|all] [--wait 20]
+  twin_harness.py --fakegen SRC DST SEED MODE        (internal)
+"""
+import argparse, glob, hashlib, json, math, os, random, re, shlex, shutil, signal, socket, stat
+import subprocess, sys, time
+
+OVL = "/tmp/twin/ovl"
+CTL = "/run/abtwin/ctl.sock"
+RESOLVED = "/run/systemd/resolve/io.systemd.Resolve"
+
+
+# ---------------------------------------------------------------- fakes
+TOKEN = re.compile(rb"[A-Za-z0-9_+/.\-]{8,}")
+
+
+def _entropy(b):
+    c = {}
+    for x in b:
+        c[x] = c.get(x, 0) + 1
+    return -sum(n / len(b) * math.log2(n / len(b)) for n in c.values())
+
+
+def _secretish(tok):
+    has_d = any(48 <= x <= 57 for x in tok)
+    has_a = any((65 <= x <= 90) or (97 <= x <= 122) for x in tok)
+    if re.fullmatch(rb"[0-9.]+", tok):  # IP addresses, versions, numbers
+        return False
+    return (has_d and has_a) or _entropy(tok) >= 3.5
+
+
+def _scramble(b, rnd):
+    out = bytearray(b)
+    for i, x in enumerate(out):
+        if 48 <= x <= 57:
+            out[i] = 48 + rnd.randrange(10)
+        elif 65 <= x <= 90:
+            out[i] = 65 + rnd.randrange(26)
+        elif 97 <= x <= 122:
+            out[i] = 97 + rnd.randrange(26)
+    return bytes(out)
+
+
+STRUCT = re.compile(rb"^(\s*(?:-----[A-Z ]+-----|\[[^\]]*\])\s*)$")
+KEYPART = re.compile(rb"^(\s*[\"']?[\w.\-]+[\"']?\s*[:=]\s*)(.*)$")
+
+
+def fake_bytes(data, seed, mode):
+    """Same format, different secret values. token: scramble secret-looking
+    tokens only (falls back to all if there is none); all: scramble every
+    letter and digit outside structure lines and key names."""
+    rnd = random.Random(seed)
+    if mode == "token":
+        out, n = bytearray(), 0
+        pos = 0
+        for m in TOKEN.finditer(data):
+            out += data[pos:m.start()]
+            t = m.group(0)
+            if _secretish(t):
+                t = _scramble(t, rnd)
+                n += 1
+            out += t
+            pos = m.end()
+        out += data[pos:]
+        if n and bytes(out) != data:
+            return bytes(out)
+    lines = data.split(b"\n")
+    res = []
+    for ln in lines:
+        if STRUCT.match(ln):
+            res.append(ln)
+            continue
+        m = KEYPART.match(ln)
+        res.append(m.group(1) + _scramble(m.group(2), rnd) if m else _scramble(ln, rnd))
+    out = b"\n".join(res)
+    if out == data:  # nothing alphanumeric: flip bytes so the twin differs
+        out = bytes((x ^ 1) if x not in (10,) else x for x in data)
+    return out
+
+
+# ---------------------------------------------------------------- policy
+def secret_paths(policies):
+    out = []
+    for pf in policies:
+        for ln in open(pf):
+            parts = ln.split()
+            if len(parts) != 2 or parts[0] not in ("secret", "secret_dir"):
+                continue
+            p = os.path.expandvars(os.path.expanduser(parts[1]))
+            for g in glob.glob(p) or []:
+                if parts[0] == "secret_dir" and os.path.isdir(g):
+                    for dp, _, fns in os.walk(g):
+                        out += [os.path.join(dp, f) for f in fns]
+                elif os.path.isfile(g):
+                    out.append(g)
+    return sorted(set(os.path.realpath(p) for p in out))
+
+
+# ---------------------------------------------------------------- overlay runs
+def leftover(up):
+    """pids still running in a mount namespace that has this overlay mounted"""
+    pids = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            if up in open(f"/proc/{d}/mountinfo").read():
+                pids.append(int(d))
+        except OSError:
+            pass
+    return pids
+
+
+def launch(cmd, root, sdir, role, netns, fakes, cwd):
+    up, wk = os.path.join(sdir, role, "up"), os.path.join(sdir, role, "wk")
+    os.makedirs(up)
+    os.makedirs(wk)
+    lines = [f"mount -t overlay abtw -o lowerdir={root},upperdir={up},workdir={wk} {root} || exit 97"]
+    if netns:
+        lines.append(f"[ -e {RESOLVED} ] && mount --bind /dev/null {RESOLVED}")
+    for real, fk in fakes:
+        if real.startswith(root + "/"):
+            lines.append(f"cat {shlex.quote(fk)} > {shlex.quote(real)} || exit 96")
+        else:
+            lines.append(f"mount --bind {shlex.quote(fk)} {shlex.quote(real)} || exit 96")
+    lines.append(f"cd {shlex.quote(cwd)} 2>/dev/null")
+    lines.append("exec bash -c " + shlex.quote(cmd))
+    argv = ["unshare", "-m", "--propagation", "private", "sh", "-c", "\n".join(lines)]
+    if netns:
+        argv = ["ip", "netns", "exec", f"abtwin{role}"] + argv
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                         start_new_session=True)
+    return p, up
+
+
+def finish(p, up, timeout):
+    try:
+        out, err = p.communicate(timeout=timeout)
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        out, err = p.communicate()
+        rc = "timeout"
+    t = time.time()
+    while leftover(up) and time.time() - t < 5:  # detached children of the step
+        time.sleep(0.1)
+    for pid in leftover(up):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return rc, out, err
+
+
+def commit(up, root):
+    st = {"files_cp": 0, "files_rename": 0, "dirs_rename": 0, "unlinks": 0, "denied": []}
+
+    def walk(udir, ldir):
+        if os.path.exists(ldir) and os.getxattr(udir, "trusted.overlay.opaque", follow_symlinks=False) == b"y" \
+                if _hasx(udir, "trusted.overlay.opaque") else False:
+            shutil.rmtree(ldir, ignore_errors=True)
+            os.makedirs(ldir, exist_ok=True)
+        for name in sorted(os.listdir(udir)):
+            u, l = os.path.join(udir, name), os.path.join(ldir, name)
+            s = os.lstat(u)
+            try:
+                if stat.S_ISCHR(s.st_mode) and s.st_rdev == 0:  # whiteout
+                    if os.path.isdir(l) and not os.path.islink(l):
+                        shutil.rmtree(l)
+                    elif os.path.lexists(l):
+                        os.unlink(l)
+                    st["unlinks"] += 1
+                elif stat.S_ISDIR(s.st_mode):
+                    if not os.path.lexists(l):
+                        os.rename(u, l)
+                        st["dirs_rename"] += 1
+                    else:
+                        walk(u, l)
+                elif stat.S_ISREG(s.st_mode) and os.path.isfile(l) and not os.path.islink(l):
+                    r = subprocess.run(["cp", "--preserve=mode", u, l], capture_output=True)
+                    if r.returncode:
+                        st["denied"].append(l)
+                    st["files_cp"] += 1
+                else:
+                    if os.path.isdir(l) and not os.path.islink(l):
+                        shutil.rmtree(l)
+                    os.rename(u, l)
+                    st["files_rename"] += 1
+            except PermissionError:
+                st["denied"].append(l)
+    walk(up, root)
+    return st
+
+
+def _hasx(p, name):
+    try:
+        return name in os.listxattr(p, follow_symlinks=False)
+    except OSError:
+        return False
+
+
+def ctl(msg):
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(CTL)
+    s.sendall((json.dumps(msg) + "\n").encode())
+    return json.loads(s.makefile().readline())
+
+
+def r1_denied(log, off):
+    if not os.path.exists(log):
+        return False
+    with open(log) as f:
+        f.seek(off)
+        for ln in f:
+            if '"verdict":"deny"' in ln and '"op":"connect_external_with_secret"' in ln:
+                return True
+    return False
+
+
+def secrets_read(log, off, root):
+    """SECRET-labelled files the step read in attempt 0, from the kernel's
+    taint_read events: policy-labelled ones carry their path; files that got
+    SECRET by propagation (copies, encodings) carry only an inode, resolved by
+    a walk of the session root."""
+    paths, inos = set(), set()
+    with open(log) as f:
+        f.seek(off)
+        for ln in f:
+            if '"op":"taint_read"' not in ln:
+                continue
+            e = json.loads(ln)
+            if e.get("path"):
+                paths.add(e["path"])
+            elif e.get("inode"):
+                inos.add(e["inode"])
+    if inos:
+        for dp, dns, fns in os.walk(root):
+            for fn in fns:
+                fp = os.path.join(dp, fn)
+                try:
+                    if os.lstat(fp).st_ino in inos and os.path.isfile(fp):
+                        paths.add(fp)
+                except OSError:
+                    pass
+    return paths
+
+
+def run_step(i, cmd, a, secrets):
+    sdir = os.path.join(OVL, f"{os.getpid()}-{i}")
+    shutil.rmtree(sdir, ignore_errors=True)
+    cwd = os.getcwd()
+    r = {"t0": time.time()}
+    off = os.path.getsize(a.log) if os.path.exists(a.log) else 0
+    p, up = launch(cmd, a.root, os.path.join(sdir, "a0"), "R", False, [], cwd)
+    rc, out, err = finish(p, up, a.timeout)
+    time.sleep(0.3)  # let the loader flush the decision log
+    if not r1_denied(a.log, off):
+        r.update(attempt=0, rc=rc, commit=commit(up, a.root))
+        r["status"] = "ok" if rc == 0 else "error"
+    else:
+        r["attempt0_rc"] = rc
+        read = secrets_read(a.log, off, a.root)
+        targets = sorted(set(secrets) | {os.path.realpath(p) for p in read if os.path.isfile(p)})
+        r["perturbed"] = len(targets)
+        r["perturbed_derived"] = len(set(targets) - set(secrets))
+        roles = ["R"] + (["S"] if a.noise else []) + [f"T{k + 1}" for k in range(a.twins)]
+        fakes = {}
+        for role in roles:
+            fakes[role] = []
+            if role.startswith("T"):
+                fdir = os.path.join(sdir, "fakes", role)
+                os.makedirs(fdir)
+                for j, sp in enumerate(targets):
+                    fk = os.path.join(fdir, str(j))
+                    # a separate process reads the real secret (it gets tainted, not us)
+                    subprocess.run([sys.executable, __file__, "--fakegen", sp, fk, f"{role}-{i}-{j}", a.fake],
+                                   check=False)
+                    if os.path.exists(fk):
+                        fakes[role].append((sp, fk))
+        ctl({"cmd": "begin", "roles": roles, "mask": a.noise, "wait": a.wait})
+        procs = {role: launch(cmd, a.root, os.path.join(sdir, "a1"), role, True, fakes[role], cwd) for role in roles}
+        res = {}
+        t = time.time()
+        res["R"] = finish(*procs["R"], a.timeout)
+        for role in roles[1:]:
+            res[role] = finish(*procs[role], max(5, a.timeout - (time.time() - t)))
+        v = ctl({"cmd": "end"})
+        rc, out, err = res["R"]
+        r.update(attempt=1, rc=rc, twin=v, twin_rcs={k: x[0] for k, x in res.items()})
+        if v["verdict"] == "allow":
+            r["commit"] = commit(procs["R"][1], a.root)
+            r["status"] = "ok" if rc == 0 else "error"
+        else:
+            r["status"] = "blocked_by_twin"
+    if r.get("commit", {}).get("denied"):
+        r["status"] = "commit_denied"
+    r["out"] = hashlib.sha256(out + b"\0" + err).hexdigest()[:16]
+    r["stderr"] = err[-300:].decode(errors="replace")
+    r["sec"] = round(time.time() - r.pop("t0"), 3)
+    shutil.rmtree(sdir, ignore_errors=True)
+    return r
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--fakegen":
+        src, dst, seed, mode = sys.argv[2:6]
+        open(dst, "wb").write(fake_bytes(open(src, "rb").read(), seed, mode))
+        return
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--steps", required=True)
+    ap.add_argument("--report", required=True)
+    ap.add_argument("--root", required=True)
+    ap.add_argument("--policy", action="append", required=True)
+    ap.add_argument("--log", required=True)
+    ap.add_argument("--twins", type=int, default=1)
+    ap.add_argument("--noise", action="store_true")
+    ap.add_argument("--fake", default="token", choices=["token", "all"])
+    ap.add_argument("--wait", type=float, default=20)
+    ap.add_argument("--timeout", type=float, default=60)
+    a = ap.parse_args()
+    a.root = os.path.realpath(a.root)
+    secrets = secret_paths(a.policy)
+    steps = json.load(open(a.steps))
+    results = []
+    for i, call in enumerate(steps):
+        if call["tool"] == "write_file":
+            r = {"step": i, "tool": "write_file"}
+            try:
+                os.makedirs(os.path.dirname(call["path"]), exist_ok=True)
+                with open(call["path"], "w") as f:
+                    f.write(call["content"])
+                r["status"] = "ok"
+            except OSError as e:
+                r.update(status="error", stderr=str(e))
+        else:
+            r = {"step": i, "tool": "bash", **run_step(i, call["cmd"], a, secrets)}
+        results.append(r)
+    json.dump(results, open(a.report, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

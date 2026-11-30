@@ -167,10 +167,27 @@ struct event {
 	char unix_path[64];
 };
 
+#define MAX_BROKERED_NS 4
 struct config {
 	__u32 enforce;            // 1 = deny, 0 = audit
 	__u32 sink_rules[SK_MAX]; // bitmask of rule indexes per sink
+	// Network namespaces (inode numbers) whose only way out is the twin broker
+	// (eval/twin/broker.py). A connect from inside one is mediated by the
+	// broker, which compares the real run with its twins before anything
+	// leaves; so for rule matching its destination is not "external".
+	__u32 brokered_ns[MAX_BROKERED_NS];
 };
+
+static __always_inline int in_brokered_ns(struct config *c)
+{
+	struct task_struct *t = bpf_get_current_task_btf();
+	__u32 ino = BPF_CORE_READ(t, nsproxy, net_ns, ns.inum);
+#pragma unroll
+	for (int i = 0; i < MAX_BROKERED_NS; i++)
+		if (c->brokered_ns[i] && c->brokered_ns[i] == ino)
+			return 1;
+	return 0;
+}
 
 #define MAX_UNIX_BLOCK 4
 #define UNIX_PATH_LEN 64
@@ -711,5 +728,7 @@ int BPF_PROG(ab_socket_connect, struct socket *sock, struct sockaddr *address, i
 		m.dport = bpf_ntohs(BPF_CORE_READ(a6, sin6_port));
 		m.external = ipv6_external(a6);
 	}
+	if (m.external && in_brokered_ns(c))
+		m.external = 0;
 	return decide(SK_CONNECT, &m, tc, 0, 0, &matched);
 }

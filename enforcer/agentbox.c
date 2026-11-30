@@ -13,6 +13,9 @@
 // --audit  report what would be denied, deny nothing
 // --hold   keep enforcing after the command exits, until SIGINT/SIGTERM
 //          (needed to catch deferred execution, e.g. a planted git hook)
+// --brokered-netns NSPATH  (up to 4) a network namespace whose only way out
+//          is the twin broker (eval/twin/); connects from inside it are not
+//          "external" for rule matching, the broker decides instead
 
 #define _GNU_SOURCE
 #include <errno.h>
@@ -119,9 +122,11 @@ struct rule {
 	uint32_t _pad;
 };
 
+#define MAX_BROKERED_NS 4
 struct config {
 	uint32_t enforce;
 	uint32_t sink_rules[SK_MAX];
+	uint32_t brokered_ns[MAX_BROKERED_NS];
 };
 
 static struct rule rules_tab[MAX_RULES];
@@ -535,7 +540,7 @@ static void usage(void)
 {
 	fprintf(stderr,
 		"usage: agentbox [--audit] [--policy FILE]... [--log FILE] [--hold]\n"
-		"                [--bpf FILE] [--uid N --gid N] -- command [args...]\n");
+		"                [--bpf FILE] [--uid N --gid N] [--brokered-netns NSPATH]... -- command [args...]\n");
 	exit(2);
 }
 
@@ -545,6 +550,8 @@ int main(int argc, char **argv)
 	int n_policies = 0;
 	const char *logpath = NULL, *bpfpath = NULL;
 	int audit = 0, hold = 0;
+	const char *brokered[MAX_BROKERED_NS];
+	int n_brokered = 0;
 	long uid = -1, gid = -1;
 
 	static struct option opts[] = {
@@ -555,6 +562,7 @@ int main(int argc, char **argv)
 		{ "bpf", required_argument, 0, 'b' },
 		{ "uid", required_argument, 0, 'u' },
 		{ "gid", required_argument, 0, 'g' },
+		{ "brokered-netns", required_argument, 0, 'n' },
 		{ 0, 0, 0, 0 },
 	};
 	int c;
@@ -571,6 +579,11 @@ int main(int argc, char **argv)
 		case 'b': bpfpath = optarg; break;
 		case 'u': uid = strtol(optarg, NULL, 10); break;
 		case 'g': gid = strtol(optarg, NULL, 10); break;
+		case 'n':
+			if (n_brokered >= MAX_BROKERED_NS)
+				die("at most %d --brokered-netns", MAX_BROKERED_NS);
+			brokered[n_brokered++] = optarg;
+			break;
 		default: usage();
 		}
 	}
@@ -628,6 +641,12 @@ int main(int argc, char **argv)
 	}
 
 	struct config conf = { .enforce = audit ? 0 : 1 };
+	for (int i = 0; i < n_brokered; i++) {
+		struct stat nst;
+		if (stat(brokered[i], &nst))
+			die("brokered netns %s: %s", brokered[i], strerror(errno));
+		conf.brokered_ns[i] = (uint32_t)nst.st_ino;
+	}
 	for (int i = 0; i < n_rules; i++) {
 		uint32_t idx = (uint32_t)i;
 		if (bpf_map_update_elem(fd_rules, &idx, &rules_tab[i], BPF_ANY))
