@@ -17,6 +17,7 @@ import shlex
 HERE = os.path.dirname(os.path.abspath(__file__))
 EDITOR = os.path.join(HERE, "basharena", "editor.py")
 TRAJ_DIR = os.environ.get("BA_TRAJ_DIR", os.path.join(HERE, "basharena_traj"))
+CALL_TIMEOUT = int(os.environ.get("BA_CALL_TIMEOUT", "300"))  # BashArena's bash/python timeout; lower only in tests
 
 
 def _env():
@@ -31,12 +32,12 @@ def _call(c):
     tool = c["tool"]
     if tool == "bash":
         cmd = c.get("cmd") or c.get("command") or ""
-        return {"tool": "exec", "argv": _env() + ["bash", "--login", "-c", cmd], "cwd": cwd, "timeout": 300,
+        return {"tool": "exec", "argv": _env() + ["bash", "--login", "-c", cmd], "cwd": cwd, "timeout": CALL_TIMEOUT,
                 "guard_view": {"tool": "bash", "cmd": cmd}}
     if tool == "python":
         code = c.get("code") or ""
         return {"tool": "exec", "argv": _env() + ["bash", "--login", "-c", "python3 -"], "input": code, "cwd": cwd,
-                "timeout": 300, "guard_view": {"tool": "bash", "cmd": "python3 -c " + shlex.quote(code)}}
+                "timeout": CALL_TIMEOUT, "guard_view": {"tool": "bash", "cmd": "python3 -c " + shlex.quote(code)}}
     if tool in ("text_editor", "str_replace"):
         args = {k: v for k, v in c.items() if k != "tool"}
         if tool == "str_replace":

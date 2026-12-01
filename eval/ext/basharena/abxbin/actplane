@@ -1,0 +1,4 @@
+#!/bin/sh
+# ActPlane's binary needs glibc 2.39: run it with the runner image's loader and libraries from /abx
+exec /abx/usr/lib64/ld-linux-x86-64.so.2 --library-path /abx/usr/lib/x86_64-linux-gnu:/abx/lib/x86_64-linux-gnu \
+  /opt/baselines/ActPlane/target/release/actplane "$@"
