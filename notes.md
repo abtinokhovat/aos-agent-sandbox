@@ -215,3 +215,4 @@
   removes the pinned engine before each ActPlane run (a stale engine rejects the next policy).
 - The twin needs a tmpfs at /var/lib/abtwin in the container (overlay upper cannot be on overlayfs).
 - AgentTrust judges each scenario's original action (as its own benchmark runner builds it).
+2026-12-01T10:37:28+00:00 sysctl apparmor_restrict_unprivileged_userns restored to 1
