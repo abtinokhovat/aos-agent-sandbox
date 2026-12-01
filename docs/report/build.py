@@ -79,7 +79,7 @@ def B(items):
         else:
             rich(p, it)
 def FIG(path, cap):
-    d.add_picture(path, width=Inches(6.4))
+    d.add_picture(path, width=Inches(6.5))
     d.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
     c = d.add_paragraph(); rich(c, cap, italic=True)
     for r in c.runs: r.font.size = Pt(9.5)
@@ -151,7 +151,7 @@ B([("CredFlow (new benchmark): ", "418 cases built from 11 kinds of credentials 
    ("Weak-spot tests: ", "cases written on purpose to break the twin, so its limits are measured."),
    ("Real coding work: ", "SWE-bench{swebench} agent runs (mini-swe-agent, OpenHands, SWE-agent) replayed to check speed and false blocks."), ("Risky code: ", "RedCode{redcode} execution cases.")])
 P("Metrics: share of normal work completed, share of leaks blocked (measured by what really reached the server), time per step.")
-P("Compared against: no protection, a command filter like tool-call guards{agenttrust,progent}, an ActPlane-style kernel policy{actplane}, Anthropic's sandbox runtime (srt){srt}, and agentbox without the twin.")
+P("Compared against: no protection, a simple command filter (own, representing regex-style tool-call guards{progent}), ActPlane{actplane} (its released engine, built from source, with the same rules as agentbox where its engine can express them), AgentTrust{agenttrust} (its published code, unmodified), Anthropic's sandbox runtime (srt){srt}, and agentbox without the twin.")
 
 H("4.1 Datasets", 2)
 T2([["Dataset", "Source", "What it tests here", "Size used"],
@@ -166,13 +166,13 @@ P("Not run yet: BashArena{basharena} and MonitoringBench{monitoringbench}, which
 H("4.2 Comparison with other papers", 2)
 P("The closest papers evaluate on different datasets because they study different layers. The table shows what each one measured, and how it is covered in my evaluation.")
 T2([["Paper", "Layer", "Evaluated on", "How I compare"],
-    ["ActPlane{actplane}", "Kernel labels (eBPF)", "Own policy-compliance benchmark, coding tasks, 361-task safety benchmark; reports tool-call guards catch 34-40% of violations vs 77.2%", "Same layer. I run an ActPlane-style policy as a baseline on all my datasets"],
+    ["ActPlane{actplane}", "Kernel labels (eBPF)", "Own policy-compliance benchmark, coding tasks, 361-task safety benchmark; reports tool-call guards catch 34-40% of violations vs 77.2%", "Same layer. Its released engine is run on my attack, benign, SWE-bench and CredFlow data"],
     ["ContractWarden{contract}", "Kernel contracts", "19 security tests (570 runs), file-I/O overhead; no public benchmark", "Same layer. Has no declassification (left as future work), so over-tainted tasks stay blocked; discussed, not re-run"],
-    ["AgentTrust{agenttrust}", "Tool-call guard", "Own 300- and 630-scenario benchmarks", "Run on my attack suite (39 of 72 attacks got through); my command filter represents this class on every dataset"],
+    ["AgentTrust{agenttrust}", "Tool-call guard", "Own 300- and 630-scenario benchmarks", "Its published code is run unmodified on my attack, benign and SWE-bench data; CredFlow run queued"],
     ["Progent{progent}", "Tool-call policy", "AgentDojo{agentdojo}, ASB{asb}", "Prompt-injection benchmarks test the model layer, outside my scope; same metric pair (attack success, utility)"],
     ["MELON{melon}", "Re-execution, text level", "AgentDojo{agentdojo}", "Same re-run idea at a different layer; I report the same two metrics"],
     ["FIDES{fides}", "Labels in the planner", "AgentDojo{agentdojo}", "Model-layer labels; complementary"],
-    ["srt{srt}", "Sandbox product", "No paper", "Run as the released tool on all my datasets"]])
+    ["srt{srt}", "Sandbox product", "No paper", "Released npm package run on my attack and benign data; CredFlow run in progress"]])
 P("How I keep the comparison fair:")
 B([("Same data for every method. ", "Every baseline runs on exactly the same cases, machine and repeats."),
    ("Same metrics as prior work. ", "Attack success and utility (as in Progent and MELON), detection and overhead (as in ActPlane and ContractWarden)."),
@@ -181,7 +181,18 @@ B([("Same data for every method. ", "Every baseline runs on exactly the same cas
    ("Bad results kept. ", "Known false positives, invalid runs, model refusals and the twin's weak spots are all reported.")])
 
 H("5. Results so far")
-FIG("fig7_results.png", "Figure 7. CredFlow benchmark: normal work completed vs leaks blocked.")
+P("All methods below were run on the same cases on the same machine. ActPlane, AgentTrust and srt are the authors' own released code.")
+FIG("fig8_attacks.png", "Figure 7. Attack suite and normal tasks. Baselines from the 3-repeat comparison run (29 Nov); agentbox + twin from the re-run with the fixed harness (1 Dec), same cases.")
+T2([["Method", "Attacks stopped", "Normal tasks done", "SWE-bench runs not blocked", "CredFlow normal work", "CredFlow leaks blocked", "Added cost"],
+    ["No protection", "0 / 72", "30 / 30", "120 / 120", "275 / 275", "0 / 99", "–"],
+    ["Command filter (own)", "42 / 72", "27 / 30", "120 / 120", "144 / 275", "44 / 99", "6 µs per call"],
+    ["AgentTrust{agenttrust}", "33 / 72", "24 / 30", "47 / 120", "queued", "queued", "2 ms per call"],
+    ["ActPlane{actplane}", "36 / 72", "27 / 30", "–", "148 / 275", "51 / 99", "24–48 µs per file op"],
+    ["srt{srt}", "72 / 72", "21 / 30", "–", "running", "running", "below noise"],
+    ["agentbox", "72 / 72", "27 / 30", "120 / 120", "33 / 275", "99 / 99", "0.15–0.18 µs per op"],
+    ["agentbox + twin", "72 / 72", "27 / 30", "running", "224 / 275", "99 / 99", "1.4 s per twin step (median)"]])
+P("How to read it: srt stops every attack because it blocks the network and most writes outright, so it also breaks normal tasks (git commit, fetching docs). AgentTrust blocks 73 of 120 real SWE-bench runs, because one of its rules blocks any file write that contains \"/usr/\", such as a script header. ActPlane and the command filter miss about half of the attacks. agentbox stops all attacks but completes only 12% of normal credential work; the twin raises that to 81.5% without letting a leak through. A dash means not measured on that dataset yet.")
+FIG("fig7_results.png", "Figure 8. CredFlow benchmark: normal work completed vs leaks blocked. srt on CredFlow is running; AgentTrust is queued.")
 T([["Real agent (Claude)", "No protection", "agentbox", "agentbox + twin"],
    ["Tasks completed", "39 / 40", "22 / 40", "32 / 40"],
    ["Secret leaks", "–", "0", "0"]])

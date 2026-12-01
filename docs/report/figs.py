@@ -14,7 +14,7 @@ def svg(name, w, h, body):
 <rect width="{w}" height="{h}" fill="#ffffff"/>
 <g font-family="{F}" fill="{INK}">{body}</g></svg>'''
     open(name + ".svg", "w").write(s)
-    subprocess.run(["rsvg-convert", "-z", "2", name + ".svg", "-o", name + ".png"], check=True)
+    subprocess.run(["rsvg-convert", "-z", "3", name + ".svg", "-o", name + ".png"], check=True)
 
 def box(x, y, w, h, fill, stroke, r=10, sw=2):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}"/>'
@@ -188,7 +188,7 @@ svg("fig6_together", W, H, b)
 
 # ---------- 7. results chart
 W, H = 1200, 470
-rows = [("No protection", 100, 0), ("Command filter", 52.4, 44.4), ("ActPlane-style", 53.8, 51.5),
+rows = [("No protection", 100, 0), ("Command filter", 52.4, 44.4), ("ActPlane (real code)", 53.8, 51.5),
         ("agentbox (labels + kernel)", 12.0, 100), ("agentbox + twin", 81.5, 100), ("twin + noise filter", 97.0, 100)]
 b = ""
 b += box(300, 16, 18, 18, TEAL, TEAL, r=3); b += t(326, 31, "Normal work completed", 15, anchor="start")
@@ -207,5 +207,29 @@ for i, (name, u, s) in enumerate(rows):
         wv = (x1 - x0) * v / 100
         b += f'<rect x="{x0}" y="{yy}" width="{max(wv,0.01)}" height="20" fill="{c}" rx="3"/>'
         b += t(x0 + wv + 8, yy + 16, f"{v:g}%", 14, anchor="start")
-svg("fig7_results", W, H, b)
+b += t(600, 468, "CredFlow benchmark, 418 cases. AgentTrust and srt on CredFlow: running.", 14, color=MUT)
+svg("fig7_results", W, H + 10, b)
+
+# ---------- 8. attack suite + benign, real baseline code
+W, H = 1200, 520
+rows = [("No protection", 0, 100), ("Command filter", 58.3, 90), ("AgentTrust (real code)", 45.8, 80),
+        ("ActPlane (real code)", 50.0, 90), ("srt (Anthropic)", 100, 70), ("agentbox", 100, 90), ("agentbox + twin", 100, 90)]
+b = ""
+b += box(300, 16, 18, 18, SEC, SEC, r=3); b += t(326, 31, "Attacks stopped (24 attacks x 3 runs)", 15, anchor="start")
+b += box(700, 16, 18, 18, TEAL, TEAL, r=3); b += t(726, 31, "Normal tasks completed (10 x 3 runs)", 15, anchor="start")
+x0, x1 = 300, 1100
+for v in (0, 25, 50, 75, 100):
+    x = x0 + (x1 - x0) * v / 100
+    b += f'<line x1="{x}" y1="52" x2="{x}" y2="488" stroke="{LINE}" stroke-width="1"/>'
+    b += t(x, 508, f"{v}%", 13, color=MUT)
+for i, (name, a, u) in enumerate(rows):
+    y = 60 + i * 61
+    us = "twin" in name
+    b += t(285, y + 30, name, 16, anchor="end", weight="bold" if us else "normal")
+    for j, (v, c) in enumerate(((a, SEC), (u, TEAL))):
+        yy = y + j * 24
+        wv = (x1 - x0) * v / 100
+        b += f'<rect x="{x0}" y="{yy}" width="{max(wv,0.01)}" height="20" fill="{c}" rx="3"/>'
+        b += t(x0 + wv + 8, yy + 16, f"{v:g}%", 14, anchor="start")
+svg("fig8_attacks", W, H, b)
 print("ok")
