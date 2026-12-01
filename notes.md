@@ -200,3 +200,4 @@
   Remaining steps in eval/twin/run_rest.sh (srt, CredFlow baselines with fixed ActPlane policy + AgentTrust, CredFlow v2,
   SWE-bench twin, allow-twin agent). /etc/docker/daemon.json written with BashArena's address pools; docker.service is
   enabled, so it starts at boot (docker0 bridge + iptables rules). Swap file /swapfile is not in fstab: gone after reboot.
+2026-12-01T10:08:28+00:00 VM restarted: disk 37G (23G free), kernel 6.8.0-151, BPF LSM active, agentbox loads; /swapfile re-enabled and added to /etc/fstab; docker running
