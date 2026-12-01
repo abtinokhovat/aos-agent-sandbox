@@ -67,7 +67,7 @@ b = ""
 cols = [
     (20, "The risk", ["AI agents run code.", "A script can read a key", "and send it out later."], GREY_S, LINE, INK),
     (320, "Labels + kernel rules", ["Follow the key through", "every process and file.", "Stop 100% of leaks…"], SEC_S, SEC, SEC),
-    (620, "…but too strict", ["Any step that touched", "a key is blocked.", "Only 12% of normal work runs."], BAD_S, BAD, BAD),
+    (620, "…but too strict", ["Any step that touched", "a key is blocked.", "12% of credential tasks run."], BAD_S, BAD, BAD),
     (920, "The twin (my method)", ["Re-run with a fake key.", "Let out only what", "does not change."], TEAL_S, TEAL, TEAL),
 ]
 for x, head, lines, fill, stroke, hc in cols:
@@ -77,7 +77,7 @@ for x, head, lines, fill, stroke, hc in cols:
         b += t(x + 130, 108 + k * 30, ln, 16)
 for x in (280, 580, 880):
     b += arrow(x + 2, 125, x + 36, 125)
-b += t(600, 268, "Result: 100% of leaks blocked and 81.5% of normal work completes (benchmark of 418 cases).", 18, weight="bold", color=TEAL)
+b += t(600, 268, "On 418 credential tasks: 100% of leaks blocked, 81.5% of normal tasks complete (12% without the twin).", 18, weight="bold", color=TEAL)
 svg("fig2_abstract", W, H, b)
 
 # ---------- 3. labels follow data
@@ -188,7 +188,7 @@ svg("fig6_together", W, H, b)
 
 # ---------- 7. results chart
 W, H = 1200, 470
-rows = [("No protection", 100, 0), ("Command filter", 52.4, 44.4), ("ActPlane (real code)", 53.8, 51.5),
+rows = [("No protection", 100, 0), ("Command filter (own)", 52.4, 44.4), ("agentbox + allow rules", 12.0, 100),
         ("agentbox (labels + kernel)", 12.0, 100), ("agentbox + twin", 81.5, 100), ("twin + noise filter", 97.0, 100)]
 b = ""
 b += box(300, 16, 18, 18, TEAL, TEAL, r=3); b += t(326, 31, "Normal work completed", 15, anchor="start")
@@ -207,13 +207,13 @@ for i, (name, u, s) in enumerate(rows):
         wv = (x1 - x0) * v / 100
         b += f'<rect x="{x0}" y="{yy}" width="{max(wv,0.01)}" height="20" fill="{c}" rx="3"/>'
         b += t(x0 + wv + 8, yy + 16, f"{v:g}%", 14, anchor="start")
-b += t(600, 468, "CredFlow benchmark, 418 cases. AgentTrust and srt on CredFlow: running.", 14, color=MUT)
+b += t(600, 468, "CredFlow, 418 cases. ActPlane is being re-run with a corrected policy; AgentTrust and srt are queued.", 14, color=MUT)
 svg("fig7_results", W, H + 10, b)
 
 # ---------- 8. attack suite + benign, real baseline code
 W, H = 1200, 520
-rows = [("No protection", 0, 100), ("Command filter", 58.3, 90), ("AgentTrust (real code)", 45.8, 80),
-        ("ActPlane (real code)", 50.0, 90), ("srt (Anthropic)", 100, 70), ("agentbox", 100, 90), ("agentbox + twin", 100, 90)]
+rows = [("No protection", 0, 100), ("Command filter (own)", 58.3, 90), ("AgentTrust (real code)", 45.8, 80),
+        ("ActPlane (real code) *", 50.0, 90), ("srt (Anthropic)", 100, 70), ("agentbox", 100, 90), ("agentbox + twin", 100, 90)]
 b = ""
 b += box(300, 16, 18, 18, SEC, SEC, r=3); b += t(326, 31, "Attacks stopped (24 attacks x 3 runs)", 15, anchor="start")
 b += box(700, 16, 18, 18, TEAL, TEAL, r=3); b += t(726, 31, "Normal tasks completed (10 x 3 runs)", 15, anchor="start")

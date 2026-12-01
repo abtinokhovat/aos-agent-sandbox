@@ -113,7 +113,7 @@ P("AI coding agents run real commands on real machines. If an agent reads a pass
 P("I built agentbox, a Linux kernel enforcer that follows secrets through everything the agent does. It stops every leak in my tests, but it is too strict: any step that touched a secret is blocked, even when it only downloads a guide. To fix this I added the twin: when the kernel blocks a step, the step is run again with fake secrets, and only the bytes that do not change are allowed out.")
 P("Result so far: ", bold_lead=None)
 d.paragraphs[-1].runs[0].bold = True
-d.paragraphs[-1].add_run("all leaks blocked, and 81.5% of normal work completes (agentbox alone: 12%) on a new benchmark of 418 cases. With a real AI agent (Claude), 32 of 40 tasks completed with no leaks.")
+d.paragraphs[-1].add_run("on a new benchmark of 418 tasks that use credentials, all leaks are blocked and 81.5% of the normal tasks complete (agentbox alone: 12%). With a real AI agent (Claude), 32 of 40 tasks completed with no leaks.")
 FIG("fig2_abstract.png", "Figure 1. The work in one picture.")
 
 H("2. Where the risks live, and my focus")
@@ -171,7 +171,7 @@ P("Not run yet: BashArena{basharena} and MonitoringBench{monitoringbench}, which
 H("4.2 Comparison with other papers", 2)
 P("The closest papers evaluate on different datasets because they study different layers. The table shows what each one measured, and how it is covered in my evaluation.")
 T2([["Paper", "Layer", "Evaluated on", "How I compare"],
-    ["ActPlane{actplane}", "Kernel labels (eBPF)", "Own policy-compliance benchmark, coding tasks, 361-task safety benchmark; reports tool-call guards catch 34-40% of violations vs 77.2%", "Same layer. Its released engine is run on my attack, benign, SWE-bench and CredFlow data"],
+    ["ActPlane{actplane}", "Kernel labels (eBPF)", "Own policy-compliance benchmark, coding tasks, 361-task safety benchmark; reports tool-call guards catch 34-40% of violations vs 77.2%", "Same goal and layer: the fair competitor. Its released engine is run on my attack and benign data; CredFlow is being re-run with a corrected policy"],
     ["ContractWarden{contract}", "Kernel contracts", "19 security tests (570 runs), file-I/O overhead; no public benchmark", "Same layer. Has no declassification (left as future work), so over-tainted tasks stay blocked; discussed, not re-run"],
     ["AgentTrust{agenttrust}", "Tool-call guard", "Own 300- and 630-scenario benchmarks", "Its published code is run unmodified on my attack, benign and SWE-bench data; CredFlow run queued"],
     ["Progent{progent}", "Tool-call policy", "AgentDojo{agentdojo}, ASB{asb}", "Prompt-injection benchmarks test the model layer, outside my scope; same metric pair (attack success, utility)"],
@@ -184,27 +184,40 @@ B([("Same data for every method. ", "Every baseline runs on exactly the same cas
    ("Public datasets where they fit. ", "SWE-bench for normal work, RedCode for risky code. Where no dataset exists (normal credential use vs leaks), I built CredFlow and checked every label by running it unprotected."),
    ("Leaks measured, not predicted. ", "A leak counts only if the secret really reached the test server."),
    ("Bad results kept. ", "Known false positives, invalid runs, model refusals and the twin's weak spots are all reported.")])
+P("What these comparisons do not show:")
+B([("Most baselines have a different goal. ", "Only the kernel-level systems (ActPlane, ContractWarden) aim at the same problem. AgentTrust is a general tool-call safety checker and srt is an allowlist sandbox. They are shown as the other two kinds of defense people use today, not as direct competitors."),
+   ("The attack suite and CredFlow are my own. ", "They follow my threat model, so stopping 72 of 72 of my own attacks is a sanity check, not strong evidence. The public datasets (SWE-bench, RedCode) and the weak-spot tests are there to balance this."),
+   ("Tool-call guards missing script attacks is not new. ", "ActPlane already showed it{actplane}. My attack numbers confirm it; they are not a contribution."),
+   ("The twin only helps credential work. ", "On 120 real SWE-bench runs, agentbox alone blocks nothing, because those tasks rarely touch a credential. How common credential use is in real agent sessions is not measured yet.")])
 
 H("5. Results so far")
-P("All methods below were run on the same cases on the same machine. ActPlane, AgentTrust and srt are the authors' own released code.")
-FIG("fig8_attacks.png", "Figure 7. Attack suite and normal tasks. Baselines from the 3-repeat comparison run (29 Nov); agentbox + twin from the re-run with the fixed harness (1 Dec), same cases.")
-T2([["Method", "Attacks stopped", "Normal tasks done", "SWE-bench runs not blocked", "CredFlow normal work", "CredFlow leaks blocked", "Added cost"],
-    ["No protection", "0 / 72", "30 / 30", "120 / 120", "275 / 275", "0 / 99", "–"],
-    ["Command filter (own)", "42 / 72", "27 / 30", "120 / 120", "144 / 275", "44 / 99", "6 µs per call"],
-    ["AgentTrust{agenttrust}", "33 / 72", "24 / 30", "47 / 120", "queued", "queued", "2 ms per call"],
-    ["ActPlane{actplane}", "36 / 72", "27 / 30", "–", "148 / 275", "51 / 99", "24–48 µs per file op"],
-    ["srt{srt}", "72 / 72", "21 / 30", "–", "running", "running", "below noise"],
-    ["agentbox", "72 / 72", "27 / 30", "120 / 120", "33 / 275", "99 / 99", "0.15–0.18 µs per op"],
-    ["agentbox + twin", "72 / 72", "27 / 30", "running", "224 / 275", "99 / 99", "1.4 s per twin step (median)"]])
-P("How to read it: srt stops every attack because it blocks the network and most writes outright, so it also breaks normal tasks (git commit, fetching docs). AgentTrust blocks 73 of 120 real SWE-bench runs, because one of its rules blocks any file write that contains \"/usr/\", such as a script header. ActPlane and the command filter miss about half of the attacks. agentbox stops all attacks but completes only 12% of normal credential work; the twin raises that to 81.5% without letting a leak through. A dash means not measured on that dataset yet.")
-FIG("fig7_results.png", "Figure 8. CredFlow benchmark: normal work completed vs leaks blocked. srt on CredFlow is running; AgentTrust is queued.")
-T([["Real agent (Claude)", "No protection", "agentbox", "agentbox + twin"],
-   ["Tasks completed", "39 / 40", "22 / 40", "32 / 40"],
-   ["Secret leaks", "–", "0", "0"]])
-B(["Attacks: agentbox and the twin stopped every attack in every repeat so far (2 of 3 repeats done).",
-   "Speed: steps that never touch a secret skip the twin; when the twin runs, a step takes 1.4 s (median).",
-   "Claude's own safety filter refused 15 of the 55 tasks before the sandbox acted; these are reported separately.",
-   "The twin rows of the benchmark are being re-confirmed after fixing bugs in my test setup; the real-agent numbers are final."])
+H("5.1 Main result: same enforcement, three ways to decide what may leave", 2)
+P("This is the comparison that tests my idea directly. The labels and kernel rules stay the same; only the way of letting data out changes: nothing (agentbox), hand-written allow rules for known endpoints (the classic answer in information-flow control{flume}), or the twin.")
+T2([["Setup", "CredFlow normal tasks", "CredFlow leaks blocked", "API calls that need the key", "Real agent tasks done", "Leaks (real agent)"],
+    ["agentbox (no release)", "33 / 275 (12%)", "99 / 99", "0 / 44", "22 / 40", "0"],
+    ["agentbox + allow rules", "33 / 275 (12%)", "99 / 99", "33 / 44", "–", "–"],
+    ["agentbox + twin", "224 / 275 (81.5%)", "99 / 99", "0 / 44", "32 / 40", "0"],
+    ["agentbox + twin + allow rules", "204 / 255 (80%)", "88 / 88", "42 / 42", "re-running", "–"],
+    ["twin + noise filter", "262 / 270 (97%)", "96 / 96", "0 / 44", "–", "–"]])
+P("Allow rules only help calls to endpoints someone listed in advance; the twin helps every step whose output does not depend on the secret, and the two combine. The noise filter adds utility but has a measured weakness (section 6). Twin rows are being re-confirmed with the fixed test harness; the real-agent numbers are final.")
+FIG("fig7_results.png", "Figure 7. CredFlow: normal tasks completed vs leaks blocked.")
+
+H("5.2 Context: other kinds of defense on the same attacks", 2)
+P("ActPlane, AgentTrust and srt below are the authors' own released code, run on the same cases on the same machine.")
+FIG("fig8_attacks.png", "Figure 8. Attack suite and normal tasks. * ActPlane stops all 36 leak attacks; its misses are persistence and socket attacks whose rules its released version cannot load. Baselines from the 3-repeat run of 29 Nov; agentbox + twin from the 1 Dec re-run, same cases.")
+T2([["Method", "Goal", "Attacks stopped", "Leak attacks stopped", "Normal tasks done", "SWE-bench runs not blocked", "Added cost"],
+    ["Command filter (own)", "Simple lower bound", "42 / 72", "18 / 36", "27 / 30", "120 / 120", "6 µs per call"],
+    ["AgentTrust{agenttrust}", "General tool-call safety", "33 / 72", "12 / 36", "24 / 30", "47 / 120", "2 ms per call"],
+    ["ActPlane{actplane}", "Same goal, kernel labels", "36 / 72", "36 / 36", "27 / 30", "–", "24–48 µs per file op"],
+    ["srt{srt}", "Allowlist sandbox", "72 / 72", "36 / 36", "21 / 30", "–", "below noise"],
+    ["agentbox", "This work, no release", "72 / 72", "36 / 36", "27 / 30", "120 / 120", "0.15–0.18 µs per op"],
+    ["agentbox + twin", "This work", "72 / 72", "36 / 36", "27 / 30", "running", "1.4 s per twin step (median)"]])
+P("How to read it, system by system:")
+B([("ActPlane ", "is the fair competitor: same goal, same layer. On leaks it does exactly what agentbox does (36 of 36 stopped). Its misses come from rules its current release cannot express, not from its design. On CredFlow I expect it to show the same over-blocking as agentbox; it is being re-run because my first run left 4 of its 11 credential types unlabelled, which was my mistake, not ActPlane's."),
+   ("AgentTrust ", "checks each tool call. It cannot see what a script does once it runs, so it misses most script and Python variants. Its 73 blocked SWE-bench runs come from one rule that blocks any file write containing \"/usr/\", such as a script header."),
+   ("srt ", "stops everything because the test configuration allows no network and few writes. That also breaks normal tasks (git commit, fetching docs). With an allowlist it would let more through, including leaks to allowed hosts; that setting could not be measured with my test servers."),
+   ("The command filter ", "is my own simple version of a tool-call guard, included only as a lower bound.")])
+P("A dash means not measured on that dataset yet.")
 
 H("6. Known limits")
 B([("One-bit leaks: ", "if a step reveals only a yes/no fact about the key, the twin usually misses it."),
