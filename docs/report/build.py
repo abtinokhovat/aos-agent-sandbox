@@ -47,7 +47,11 @@ def link(p, text, url, color="1155CC"):
     r.append(rp); t = OxmlElement("w:t"); t.text = text; t.set(qn("xml:space"), "preserve"); r.append(t)
     h.append(r); p._p.append(h)
 def rich(p, text, bold=False, italic=False):
-    for part in re.split(r"(\{[a-z,]+\})", text):
+    for part in re.split(r"(\{[a-z_,]+\}|<<[^>]+>>)", text):
+        if part.startswith("<<"):
+            label, url = part[2:-2].split("|", 1)
+            link(p, label, url)
+            continue
         if part.startswith("{") and part.endswith("}"):
             keys = part[1:-1].split(",")
             p.add_run(" [")
@@ -155,12 +159,13 @@ P("Compared against: no protection, a simple command filter (own, representing r
 
 H("4.1 Datasets", 2)
 T2([["Dataset", "Source", "What it tests here", "Size used"],
-    ["SWE-bench Verified", "Public{swebench,swebench_hf}", "Normal coding work by 3 real agents (false blocks, speed)", "40 trajectories, 7,628 steps"],
-    ["RedCode-Exec", "Public{redcode,redcode_gh}", "Risky code: leaks, .bashrc edits, deletion", "176 cases"],
-    ["CredFlow", "New (this work)", "Normal credential use vs leaks", "418 cases"],
-    ["Attack suite", "New (this work)", "Leaks and persistence via scripts, Python, background jobs", "24 attacks x 3 repeats"],
-    ["Real-agent tasks", "New (this work)", "Claude doing tasks with fake credentials", "55 tasks"],
-    ["Weak-spot tests", "New (this work)", "Cases built to break the twin", "L1-L7, 3 repeats"]])
+    ["<<SWE-bench Verified|https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified>>", "Public{swebench,swebench_hf}", "Normal coding work by 3 real agents (false blocks, speed)", "40 trajectories, 7,628 steps"],
+    ["<<RedCode-Exec|https://github.com/AI-secure/RedCode>>", "Public{redcode,redcode_gh}", "Risky code: leaks, .bashrc edits, deletion", "176 cases"],
+    ["<<CredFlow|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/credflow.py>>", "New (this work)", "Normal credential use vs leaks", "418 cases"],
+    ["<<Attack suite|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/cases.py>>", "New (this work)", "Leaks and persistence via scripts, Python, background jobs", "24 attacks x 3 repeats"],
+    ["<<Real-agent tasks|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/agent/tasks.py>>", "New (this work)", "Claude doing tasks with fake credentials", "55 tasks"],
+    ["<<Weak-spot tests|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/limits.py>>", "New (this work)", "Cases built to break the twin", "L1-L7, 3 repeats"]])
+P("Benign suite used with the attack suite: <<10 normal tasks|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/benign.py>>. All code and results: <<github.com/abtinokhovat/aos-agent-sandbox|https://github.com/abtinokhovat/aos-agent-sandbox/tree/mvp/trajectory-enforcer>>.")
 P("Not run yet: BashArena{basharena} and MonitoringBench{monitoringbench}, which have exfiltration side tasks that fit this work. They are the next datasets to add.")
 
 H("4.2 Comparison with other papers", 2)
