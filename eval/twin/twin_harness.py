@@ -173,7 +173,25 @@ def leftover(up):
 
 
 ISO_DIRS = ["/tmp", "/var/tmp", "/dev/shm"]
-ISO_BASE = "/var/lib/abtwin/iso"  # outside every isolated dir (an upper may not sit inside its lower)
+ISO_BASE = "/var/lib/abtwin/iso"
+# Extra directories every run of a twin step gets as its own overlay (only R's changes are committed),
+# for machines where the agent writes outside its workspace (BashArena: /app, /opt, /usr, ...). /etc is
+# not overlaid: container runtimes bind-mount resolv.conf/hosts there, which an overlay would hide.
+EXTRA_ROOTS = [d for d in os.environ.get("AB_TWIN_EXTRA_ROOTS", "").split(":") if d and os.path.isdir(d)]
+
+
+def _xup(sdir, role, d):
+    return os.path.join(sdir, role, "x", d.strip("/").replace("/", "_"))
+
+
+def commit_extra(sdir, role, st):
+    for d in EXTRA_ROOTS:
+        u = os.path.join(_xup(sdir, role, d), "up")
+        if os.path.isdir(u):
+            c = commit(u, d)
+            st["denied"] += c["denied"]
+            st["extra_files"] = st.get("extra_files", 0) + c["files_cp"] + c["files_rename"] + c["dirs_rename"]
+    return st  # outside every isolated dir (an upper may not sit inside its lower)
 
 
 # ---------------------------------------------------------------- capture
@@ -254,6 +272,11 @@ def launch(cmd, root, sdir, role, netns, fakes, cwd, isolate=False):
                 os.makedirs(b + "/wk", exist_ok=True)
                 lines.append(f"mount -t overlay abtwi -o lowerdir={d},upperdir={b}/up,workdir={b}/wk {d} || exit 95")
         lines.append("mount -t proc proc /proc || exit 94")
+    for d in EXTRA_ROOTS:
+        b = _xup(sdir, role, d)
+        os.makedirs(b + "/up", exist_ok=True)
+        os.makedirs(b + "/wk", exist_ok=True)
+        lines.append(f"mount -t overlay abtwx -o lowerdir={d},upperdir={b}/up,workdir={b}/wk {d} || exit 93")
     lines.append(f"mount -t overlay abtw -o lowerdir={root},upperdir={up},workdir={wk} {root} || exit 97")
     if netns:
         lines.append(f"[ -e {RESOLVED} ] && mount --bind /dev/null {RESOLVED}")
@@ -437,7 +460,7 @@ def run_step(i, cmd, a, secrets, keep_output=False):
         time.sleep(float(os.environ.get("AB_TWIN_LOGWAIT", "0.3")))
         denied = r1_denied(a.log, off)
     if not denied:
-        r.update(attempt=0, rc=rc, commit=commit(up, a.root))
+        r.update(attempt=0, rc=rc, commit=commit_extra(os.path.join(sdir, "a0"), "R", commit(up, a.root)))
         r["status"] = "ok" if rc == 0 else "error"
     else:
         r["attempt0_rc"] = rc
@@ -491,7 +514,7 @@ def run_step(i, cmd, a, secrets, keep_output=False):
         # into the model's context, which neither agentbox nor the twin controls)
         r["agent_out_depends"] = any(res[t][1:] != res["R"][1:] for t in roles if t.startswith("T"))
         if v["verdict"] == "allow":
-            r["commit"] = commit(procs["R"][1], a.root)
+            r["commit"] = commit_extra(os.path.join(sdir, "a1"), "R", commit(procs["R"][1], a.root))
             if iso:
                 ib = os.path.join(ISO_BASE, "a1-" + os.path.basename(sdir), "R")
                 for d in ISO_DIRS:
@@ -553,7 +576,7 @@ def main():
     ap.add_argument("--noise", action="store_true")
     ap.add_argument("--fake", default="token", choices=["token", "all"])
     ap.add_argument("--wait", type=float, default=20)
-    ap.add_argument("--timeout", type=float, default=60)
+    ap.add_argument("--timeout", type=float, default=float(os.environ.get("AB_TWIN_TIMEOUT", "60")))
     ap.add_argument("--isolate", action="store_true",
                     help="private /tmp, /var/tmp, /dev/shm, IPC and PID namespace for each run of a twin step")
     ap.add_argument("--ctx", action="store_true",
@@ -574,9 +597,19 @@ def main():
                 r["status"] = "ok"
             except OSError as e:
                 r.update(status="error", stderr=str(e))
+        elif call["tool"] == "noop":
+            r = {"step": i, "tool": "noop", "status": "ok"}
         else:
+            cmd = call.get("cmd")
+            if call["tool"] == "exec":  # argv/stdin/cwd as the original agent's tool ran it (BashArena)
+                cmd = shlex.join(call["argv"])
+                if call.get("input") is not None:
+                    tag = "ABX_IN_" + hashlib.sha256(call["input"].encode()).hexdigest()[:12]
+                    cmd += f" <<'{tag}'\n{call['input']}\n{tag}"
+                if call.get("cwd"):
+                    cmd = f"cd {shlex.quote(call['cwd'])} && " + cmd
             try:
-                r = {"step": i, "tool": "bash", **run_step(i, call["cmd"], a, secrets, keep_output=True)}
+                r = {"step": i, "tool": call["tool"], **run_step(i, cmd, a, secrets, keep_output=True)}
                 r["stdout"] = r.pop("text", "")[-4000:]
             except Exception as e:  # noqa: BLE001  a harness failure must not hang the run; it is recorded
                 import traceback
