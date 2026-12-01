@@ -224,3 +224,5 @@
   failed host steps are re-run by eval/pipeline.sh.
 2026-12-01T11:51:59+00:00 cloud-init-hotplugd.socket restarted (user-approved) to drop ~140 stale hotplug events for deleted docker veths; no config change
 2026-12-01T12:14:51+00:00 BashArena: base.Dockerfile copied to eval/ext/basharena/ without the inspect-tool-support line (playwright download failed; replay does not use it). Builds deferred until host CredFlow steps finish (docker veths restart dhcpcd).
+2026-12-01T12:17:23+00:00 sysctl apparmor_restrict_unprivileged_userns 1 -> 0 for srt (CredFlow re-run)
+2026-12-01T12:28:46+00:00 FOUND: plain harness.py and agent executor.py read step output through pipes inside the agentbox session; pipes carry labels, so after a secret-printing step the harness was SECRET and later steps started SECRET (possible over-blocking in plain agentbox/agentbox-allow/agentbox-labelled results and real-agent agentbox runs). Fixed (socketpairs, same for all modes). Re-runs queued: eval/twin/rerun_hfix.sh -> *-hfix dirs; old results kept for before/after.
