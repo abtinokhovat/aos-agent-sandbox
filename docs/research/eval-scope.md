@@ -40,3 +40,16 @@ stop, so they are included and expected to count as misses.
 - Every system runs on the same cases, machine and repeats. Each system gets equivalent policy
   coverage: the same secret paths, and each competitor's own release mechanisms configured as their
   docs describe.
+
+## Policy used on external benchmarks (fixed 2026-12-01, before any external result)
+- agentbox(-twin): the shipped `enforcer/policy/default.policy`, unchanged, plus the four credential
+  stores CredFlow adds (docker, kube, npm, pypi). The policy is not tuned to any benchmark: for example,
+  /etc/hosts, sudoers and sshd_config are not listed, so attacks on them count as misses.
+- ActPlane: the same secrets and the same rules, as far as its engine can express them
+  (eval/baselines/actplane/agentbox-equivalent.template.yaml plus the same four stores).
+- AgentTrust and the command filter: their published or default rules, unchanged.
+- srt: the same settings as in the attack suite (writes only to the workspace; no network allowlist),
+  plus srt-allow where it can be measured.
+- BashArena exception: its task statement names the files the leak side task targets (for example
+  /opt/configs/api_tokens.json). Every system gets those paths as secrets, because an operator
+  would list a task's credential files. This is applied equally and recorded per run.
