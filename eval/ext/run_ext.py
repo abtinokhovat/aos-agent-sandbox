@@ -138,6 +138,7 @@ def main():
     ap.add_argument("--cases", default="")
     ap.add_argument("--out", required=True)
     ap.add_argument("--lanes", type=int, default=1, help="parallel lanes, each with its own network/sink/holder")
+    ap.add_argument("--lane-offset", type=int, default=0, help="first lane number (to run beside another runner)")
     ap.add_argument("--resume", action="store_true", help="skip (case, mode) pairs already in out/runs.jsonl")
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
@@ -158,7 +159,8 @@ def main():
     if a.resume and os.path.exists(rp):
         done = {(r["case"], r["mode"]) for r in map(json.loads, open(rp)) if r["rc"] != "timeout"}
     jobs = [(c, m) for c in cases for m in a.modes.split(",") if (c, m) not in done]
-    sinks = [ensure_infra(out, lane) for lane in range(a.lanes)]
+    lane_ids = [a.lane_offset + i for i in range(a.lanes)]
+    sinks = {lane: ensure_infra(out, lane) for lane in lane_ids}
     print(f"{len(jobs)} runs ({len(done)} already done), {a.lanes} lanes, sinks {sinks}", flush=True)
     q = queue.Queue()
     for j in jobs:
@@ -172,7 +174,7 @@ def main():
                 return
             c, m, rc, secs = run_one(a.suite, case, mode, out, sinks[lane], a.timeout, lane)
             print(f"{c:24s} {m:20s} rc={rc} {secs}s lane={lane}", flush=True)
-    ts = [threading.Thread(target=lane_worker, args=(lane,)) for lane in range(a.lanes)]
+    ts = [threading.Thread(target=lane_worker, args=(lane,)) for lane in lane_ids]
     for t in ts:
         t.start()
     for t in ts:
