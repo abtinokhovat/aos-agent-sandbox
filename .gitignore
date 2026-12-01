@@ -13,3 +13,4 @@ enforcer/agentbox
 enforcer/*.o
 .actplane/
 eval/bench/bench
+eval/ext/basharena_traj/
