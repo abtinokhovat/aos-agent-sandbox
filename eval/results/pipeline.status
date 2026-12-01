@@ -1,3 +1,5 @@
 10:49 pipeline started; waiting for run_rest.sh (SWE-bench timing, allow-twin agent runs)
 12:17 run_rest.sh finished
 12:17 srt on CredFlow (re-run)
+12:53 committed: srt on CredFlow (re-run after network blips)
+12:53 CredFlow: ActPlane (all 11 credential types labelled), AgentTrust, AgentTrust-strict
