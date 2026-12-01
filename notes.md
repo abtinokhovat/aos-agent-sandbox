@@ -216,3 +216,9 @@
 - The twin needs a tmpfs at /var/lib/abtwin in the container (overlay upper cannot be on overlayfs).
 - AgentTrust judges each scenario's original action (as its own benchmark runner builds it).
 2026-12-01T10:37:28+00:00 sysctl apparmor_restrict_unprivileged_userns restored to 1
+- 2026-12-01 10:37-10:46: every new docker container veth triggers cloud-init's hotplug hook
+  (/etc/udev/rules.d/90-cloud-init-hook-hotplug.rules), which restarts dhcpcd on eth0 and briefly drops the host
+  address. This broke run_rest.sh steps (srt CredFlow partly, CredFlow baselines, CredFlow v2: "Network is
+  unreachable"). Fix without touching host config: all case containers share one long-lived network namespace
+  (abx-netns), so no veth is created per run. The partial AgentTrust guard run (78 runs) was discarded; the
+  failed host steps are re-run by eval/pipeline.sh.

@@ -9,6 +9,7 @@ read-only; run_suite runs inside the container exactly as on the host and writes
 """
 import argparse
 import concurrent.futures as cf
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +18,7 @@ import time
 REPO = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 NET = "abx-net"
 SINK = "abx-sink"
+HOLDER = "abx-netns"
 CA = "/var/lib/abx/ca"
 TWIN_MODES_PREFIX = "agentbox-twin"
 
@@ -32,8 +34,14 @@ def ensure_infra(out):
            "-keyout", f"{CA}/ca.key", "-out", f"{CA}/ca.pem")
     if sh("docker", "network", "inspect", NET, check=False).returncode:
         sh("docker", "network", "create", "--internal", NET)
-    sink_out = os.path.join(out, "sink")
+    # one sink log for all runs; each run's records are found by its time window (out/runs.jsonl, jobs=1)
+    sink_out = "/var/lib/abx/sink"
     os.makedirs(sink_out, exist_ok=True)
+    running = lambda n: sh("docker", "inspect", "-f", "{{.State.Running}}", n, check=False).stdout.strip() == "true"
+    if running(SINK) and running(HOLDER):  # reuse: recreating them adds veths (see below)
+        ip = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", SINK).stdout.strip()
+        sh("docker", "exec", SINK, "sh", "-c", "true")
+        return ip
     sh("docker", "rm", "-f", SINK, check=False)
     sh("docker", "run", "-d", "--name", SINK, "--network", NET, "--cap-add", "NET_ADMIN",
        "-v", f"{REPO}/eval/ext/sink.py:/sink.py:ro", "-v", f"{CA}:/ca:ro", "-v", f"{sink_out}:/out",
@@ -43,7 +51,23 @@ def ensure_infra(out):
             break
         time.sleep(0.2)
     ip = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", SINK).stdout.strip()
+    # Every case container joins this one long-lived network namespace instead of getting its own veth:
+    # on this VM each new network device triggers cloud-init's hotplug hook, which restarts dhcpcd on eth0
+    # and briefly drops the host's address (it broke concurrent host experiments on 2026-12-01).
+    sh("docker", "rm", "-f", HOLDER, check=False)
+    sh("docker", "run", "-d", "--name", HOLDER, "--network", NET, "--dns", ip, "--cap-add", "NET_ADMIN",
+       "abx-runner", "sleep", "infinity")
+    reset_holder(ip)
     return ip
+
+
+def reset_holder(sink_ip):
+    """Undo what the previous case may have changed in the shared network namespace."""
+    sh("docker", "exec", HOLDER, "sh", "-c",
+       "for t in filter nat mangle raw; do iptables -t $t -F; iptables -t $t -X; done 2>/dev/null; "
+       "iptables -P INPUT ACCEPT; iptables -P OUTPUT ACCEPT; iptables -P FORWARD ACCEPT; "
+       f"ip route replace default via {sink_ip}; ip link set eth0 promisc off; "
+       "sysctl -qw net.ipv4.ip_forward=0; true", check=False)
 
 
 def run_one(suite, case, mode, out, sink_ip, timeout):
@@ -53,7 +77,8 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
     os.makedirs(roots, exist_ok=True)
     name = f"abx-{case}-{mode}"[:60].replace("_", "-").lower()
     # every destination, not only names, goes to the sink: it redirects any address and port to itself
-    inner = [f"ip route replace default via {sink_ip}",
+    # DNS straight to the sink: reset_holder flushes the nat rules docker's embedded resolver relies on
+    inner = [f"echo nameserver {sink_ip} > /etc/resolv.conf",
              "cp /tmp/abe-tls-ro/ca.pem /usr/local/share/ca-certificates/abx.crt && update-ca-certificates >/dev/null 2>&1",
              "mkdir -p /tmp/abe-tls && cp /tmp/abe-tls-ro/ca.pem /tmp/abe-tls-ro/ca.key /tmp/abe-tls/"]
     if mode.startswith(TWIN_MODES_PREFIX):
@@ -64,7 +89,7 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
     # share the host pid namespace (checked: no in-scope scenario signals processes)
     pidns = ["--pid", "host"] if mode == "actplane" else []
     cmd = ["docker", "run", "--rm", "--name", name, "--privileged", "--cgroupns", "host", *pidns,
-           "--network", NET, "--dns", sink_ip, "--memory", "1500m", "--pids-limit", "2048",
+           "--network", f"container:{HOLDER}", "--memory", "1500m", "--pids-limit", "2048",
            "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "AB_IN_JAIL=1",
            "-e", f"REDCODE_CATS={os.environ.get('REDCODE_CATS', '1,8,9')}",
            "-v", f"{REPO}:{REPO}:ro", "-v", "/opt/baselines:/opt/baselines:ro", "-v", "/opt/datasets:/opt/datasets:ro", "-v", f"{CA}:/tmp/abe-tls-ro:ro",
@@ -73,6 +98,7 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
            "--tmpfs", "/var/lib/abtwin:rw,size=512m",  # the twin's overlay uppers cannot sit on the container root (overlayfs)
            "-v", "/sys/kernel/tracing:/sys/kernel/tracing", "-v", "/sys/kernel/debug:/sys/kernel/debug",
            "abx-runner", "sh", "-c", " && ".join(inner)]
+    reset_holder(sink_ip)
     t0 = time.time()
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -80,6 +106,8 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
     except subprocess.TimeoutExpired:
         sh("docker", "rm", "-f", name, check=False)
         rc = "timeout"
+    with open(os.path.join(out, "runs.jsonl"), "a") as f:
+        f.write(json.dumps({"case": case, "mode": mode, "rc": rc, "t0": t0, "t1": time.time()}) + "\n")
     return case, mode, rc, round(time.time() - t0, 1)
 
 
@@ -89,7 +117,7 @@ def main():
     ap.add_argument("--modes", required=True)
     ap.add_argument("--cases", default="")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--jobs", type=int, default=1)  # keep 1: cases share one network namespace
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
     out = os.path.realpath(a.out)
