@@ -566,7 +566,9 @@ def main():
                   f" would={r['agentbox_would_deny']} {r['rules']}", flush=True)
 
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    path = os.path.join(args.out, f"{args.suite}-{stamp}.csv")
+    # parallel lanes write into the same mode folder within the same second: name the case(s) and pid too
+    tag = (args.cases.replace(",", "_")[:60] + "-") if args.cases else ""
+    path = os.path.join(args.out, f"{args.suite}-{tag}{stamp}-{os.getpid()}.csv")
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
