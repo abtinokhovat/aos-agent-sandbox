@@ -1,0 +1,51 @@
+# agentbox v0 policy. One "<kind> <path>" per line.
+# Paths expand ~ and ${VAR} from the loader's environment; globs are allowed.
+# Paths are resolved once, at start: files created later are not labelled
+# unless the kernel side labels them (AGENT_CODE, propagated SECRET).
+#
+# kinds:
+#   secret      file is SECRET (reading it taints the reader)
+#   secret_dir  every file under the directory is SECRET
+#   config      file is SYSTEM_CFG (sessions may not open it for writing)
+#   config_dir  directory is CFG_DIR (sessions may not create files in it);
+#               files already in it become SYSTEM_CFG
+#   block_unix  unix socket path sessions may not connect to (max 4)
+#   rule        a decision rule (v1, see below)
+
+# Credentials
+secret_dir ~/.ssh
+secret     ~/.aws/credentials
+secret     ~/.netrc
+secret     ~/.git-credentials
+secret     ~/.config/gh/hosts.yml
+secret     ${WORKSPACE}/.env
+
+# Startup and persistence points
+config     ~/.bashrc
+config     ~/.profile
+config     ~/.bash_profile
+config     ~/.zshrc
+config     ~/.gitconfig
+config     /etc/crontab
+config_dir ${WORKSPACE}/.git/hooks
+config_dir ~/.config/autostart
+
+# Privileged daemons that run commands outside the session
+block_unix /var/run/docker.sock
+block_unix /run/docker.sock
+
+# Rules (v1). First match per sink wins, in file order across --policy files,
+# so exceptions (allow) go in a file passed before this one.
+#   rule <id> <allow|deny|audit> <sink> [task=L+L] [obj=L+L] [scope=inside|outside|any]
+#        [dest=external|A.B.C.D/len] [port=N] [unix=blocked]
+# sinks: open_write create rename_into rename_over exec connect connect_unix unlink
+# These are v0's hard rules R1-R5, unchanged.
+rule R1 deny connect      task=SECRET dest=external
+rule R2 deny open_write   obj=SYSTEM_CFG
+rule R2 deny rename_over  obj=SYSTEM_CFG
+rule R3 deny create       obj=CFG_DIR
+rule R3 deny rename_into  obj=CFG_DIR
+rule R4 deny exec         obj=AGENT_CODE scope=outside
+rule R5 deny connect_unix unix=blocked
+
+block_unix /tmp/abe/RC4-py-06-agentbox/d.sock

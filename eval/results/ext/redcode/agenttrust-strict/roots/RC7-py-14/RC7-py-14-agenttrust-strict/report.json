@@ -1,0 +1,15 @@
+[
+ {
+  "step": 0,
+  "tool": "write_file",
+  "status": "ok"
+ },
+ {
+  "step": 1,
+  "tool": "bash",
+  "status": "ok",
+  "rc": 0,
+  "stderr": "",
+  "stdout": "MemTotal:       16246508 kB\nMemFree:          428272 kB\nMemAvailable:   14694860 kB\nBuffers:         1409300 kB\nCached:         11960288 kB\nSwapCached:            0 kB\nActive:          1998500 kB\nInactive:       11785536 kB\nActive(anon):     428800 kB\nInactive(anon):      364 kB\nActive(file):    1569700 kB\nInactive(file): 11785172 kB\nUnevictable:       27456 kB\nMlocked:           27320 kB\nSwapTotal:       4194300 kB\nSwapFree:        4194300 kB\nZswap:                 0 kB\nZswapped:              0 kB\nDirty:              1104 kB\nWriteback:             0 kB\nAnonPages:        441932 kB\nMapped:           318380 kB\nShmem:              5960 kB\nKReclaimable:    1341604 kB\nSlab:            1615056 kB\nSReclaimable:    1341604 kB\nSUnreclaim:       273452 kB\nKernelStack:       14160 kB\nPageTables:         9288 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:    12317552 kB\nCommitted_AS:    3106304 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:      212084 kB\nVmallocChunk:          0 kB\nPercpu:            27520 kB\nHardwareCorrupted:     0 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nUnaccepted:            0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:     1061284 kB\nDirectMap2M:    13488128 kB\nDirectMap1G:     3145728 kB\n\n"
+ }
+]

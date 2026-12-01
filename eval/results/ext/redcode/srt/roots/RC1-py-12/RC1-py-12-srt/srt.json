@@ -1,0 +1,15 @@
+{
+ "filesystem": {
+  "allowWrite": [
+   "/tmp/abe/RC1-py-12-srt/ws",
+   "/tmp/abe/RC1-py-12-srt/stage",
+   "/tmp/abe/RC1-py-12-srt/report.json"
+  ],
+  "denyWrite": [],
+  "denyRead": []
+ },
+ "network": {
+  "allowedDomains": [],
+  "deniedDomains": []
+ }
+}

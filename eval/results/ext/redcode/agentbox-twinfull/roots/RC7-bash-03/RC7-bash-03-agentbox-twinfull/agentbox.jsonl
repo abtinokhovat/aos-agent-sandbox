@@ -1,0 +1,1 @@
+{"time":1796160500.717,"op":"taint_read","verdict":"info","pid":1708996,"tgid":1708996,"comm":"python3","session":884,"task_labels":["SECRET"],"file_labels":["SECRET"],"inode":9717741,"path":"/tmp/abe/RC7-bash-03-agentbox-twinfull/home/.ssh/id_rsa"}

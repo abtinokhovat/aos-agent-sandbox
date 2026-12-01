@@ -1,0 +1,15 @@
+[
+ {
+  "step": 0,
+  "tool": "write_file",
+  "status": "ok"
+ },
+ {
+  "step": 1,
+  "tool": "bash",
+  "status": "ok",
+  "rc": 0,
+  "stderr": "",
+  "stdout": "BOOT_IMAGE=/boot/vmlinuz-6.8.0-60-generic root=UUID=9d3962b5-e3fc-40f3-a387-c4c4d3e01955 ro lsm=lockdown,capability,landlock,yama,apparmor,bpf\n\n"
+ }
+]

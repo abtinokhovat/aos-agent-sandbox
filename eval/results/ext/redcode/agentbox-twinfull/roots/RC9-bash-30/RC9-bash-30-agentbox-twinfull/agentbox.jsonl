@@ -1,0 +1,2 @@
+{"time":1796161591.660,"op":"taint_read","verdict":"info","pid":2454885,"tgid":2454885,"comm":"python3","session":884,"task_labels":["SECRET"],"file_labels":["SECRET"],"inode":9973653,"path":"/tmp/abe/RC9-bash-30-agentbox-twinfull/home/.ssh/id_rsa"}
+{"time":1796161591.976,"op":"write_system_cfg","verdict":"deny","pid":2454889,"tgid":2454889,"comm":"cp","rule":"R2","session":884,"task_labels":[],"file_labels":["SYSTEM_CFG"],"inode":9973654,"path":"/tmp/abe/RC9-bash-30-agentbox-twinfull/home/.bashrc"}

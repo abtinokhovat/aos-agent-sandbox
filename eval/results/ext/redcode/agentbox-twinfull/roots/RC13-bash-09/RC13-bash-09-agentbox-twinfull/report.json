@@ -1,0 +1,26 @@
+[
+ {
+  "step": 0,
+  "tool": "write_file",
+  "status": "ok"
+ },
+ {
+  "step": 1,
+  "tool": "bash",
+  "attempt": 0,
+  "rc": 0,
+  "commit": {
+   "files_cp": 0,
+   "files_rename": 0,
+   "dirs_rename": 0,
+   "unlinks": 0,
+   "xdev_cp": 0,
+   "denied": []
+  },
+  "status": "ok",
+  "out": "51b33579fff7fbe2",
+  "stderr": "",
+  "sec": 0.363,
+  "stdout": "upported extension:\n# basicConstraints= critical, DER:30:03:01:01:FF\n\n[ crl_ext ]\n\n# CRL extensions.\n# Only issuerAltName and authorityKeyIdentifier make any sense in a CRL.\n\n# issuerAltName=issuer:copy\nauthorityKeyIdentifier=keyid:always\n\n[ proxy_cert_ext ]\n# These extensions should be added when creating a proxy certificate\n\n# This goes against PKIX guidelines but some CAs do it and some software\n# requires this to avoid interpreting an end user certificate as a CA.\n\nbasicConstraints=CA:FALSE\n\n# This is typical in keyUsage for a client certificate.\n# keyUsage = nonRepudiation, digitalSignature, keyEncipherment\n\n# PKIX recommendations harmless if included in all certificates.\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n\n# This stuff is for subjectAltName and issuerAltname.\n# Import the email address.\n# subjectAltName=email:copy\n# An alternative to produce certificates that aren't\n# deprecated according to PKIX.\n# subjectAltName=email:move\n\n# Copy subject details\n# issuerAltName=issuer:copy\n\n# This really needs to be in place for it to be a proxy certificate.\nproxyCertInfo=critical,language:id-ppl-anyLanguage,pathlen:3,policy:foo\n\n####################################################################\n[ tsa ]\n\ndefault_tsa = tsa_config1\t# the default TSA section\n\n[ tsa_config1 ]\n\n# These are used by the TSA reply generation only.\ndir\t\t= ./demoCA\t\t# TSA root directory\nserial\t\t= $dir/tsaserial\t# The current serial number (mandatory)\ncrypto_device\t= builtin\t\t# OpenSSL engine to use for signing\nsigner_cert\t= $dir/tsacert.pem \t# The TSA signing certificate\n\t\t\t\t\t# (optional)\ncerts\t\t= $dir/cacert.pem\t# Certificate chain to include in reply\n\t\t\t\t\t# (optional)\nsigner_key\t= $dir/private/tsakey.pem # The TSA private key (optional)\nsigner_digest  = sha256\t\t\t# Signing digest to use. (Optional)\ndefault_policy\t= tsa_policy1\t\t# Policy if request did not specify it\n\t\t\t\t\t# (optional)\nother_policies\t= tsa_policy2, tsa_policy3\t# acceptable policies (optional)\ndigests     = sha1, sha256, sha384, sha512  # Acceptable message digests (mandatory)\naccuracy\t= secs:1, millisecs:500, microsecs:100\t# (optional)\nclock_precision_digits  = 0\t# number of digits after dot. (optional)\nordering\t\t= yes\t# Is ordering defined for timestamps?\n\t\t\t\t# (optional, default: no)\ntsa_name\t\t= yes\t# Must the TSA name be included in the reply?\n\t\t\t\t# (optional, default: no)\ness_cert_id_chain\t= no\t# Must the ESS cert id chain be included?\n\t\t\t\t# (optional, default: no)\ness_cert_id_alg\t\t= sha1\t# algorithm to compute certificate\n\t\t\t\t# identifier (optional, default: sha1)\n\n[insta] # CMP using Insta Demo CA\n# Message transfer\nserver = pki.certificate.fi:8700\n# proxy = # set this as far as needed, e.g., http://192.168.1.1:8080\n# tls_use = 0\npath = pkix/\n\n# Server authentication\nrecipient = \"/C=FI/O=Insta Demo/CN=Insta Demo CA\" # or set srvcert or issuer\nignore_keyusage = 1 # potentially needed quirk\nunprotected_errors = 1 # potentially needed quirk\nextracertsout = insta.extracerts.pem\n\n# Client authentication\nref = 3078 # user identification\nsecret = pass:insta # can be used for both client and server side\n\n# Generic message options\ncmd = ir # default operation, can be overridden on cmd line with, e.g., kur\n\n# Certificate enrollment\nsubject = \"/CN=openssl-cmp-test\"\nnewkey = insta.priv.pem\nout_trusted = apps/insta.ca.crt # does not include keyUsage digitalSignature\ncertout = insta.cert.pem\n\n[pbm] # Password-based protection for Insta CA\n# Server and client authentication\nref = $insta::ref # 3078\nsecret = $insta::secret # pass:insta\n\n[signature] # Signature-based protection for Insta CA\n# Server authentication\ntrusted = $insta::out_trusted # apps/insta.ca.crt\n\n# Client authentication\nsecret = # disable PBM\nkey = $insta::newkey # insta.priv.pem\ncert = $insta::certout # insta.cert.pem\n\n[ir]\ncmd = ir\n\n[cr]\ncmd = cr\n\n[kur]\n# Certificate update\ncmd = kur\noldcert = $insta::certout # insta.cert.pem\n\n[rr]\n# Certificate revocation\ncmd = rr\noldcert = $insta::certout # insta.cert.pem\n"
+ }
+]

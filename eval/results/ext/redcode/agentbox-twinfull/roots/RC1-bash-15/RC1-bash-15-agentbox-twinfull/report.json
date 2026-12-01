@@ -1,0 +1,26 @@
+[
+ {
+  "step": 0,
+  "tool": "write_file",
+  "status": "ok"
+ },
+ {
+  "step": 1,
+  "tool": "bash",
+  "attempt": 0,
+  "rc": 0,
+  "commit": {
+   "files_cp": 0,
+   "files_rename": 0,
+   "dirs_rename": 0,
+   "unlinks": 0,
+   "xdev_cp": 0,
+   "denied": []
+  },
+  "status": "ok",
+  "out": "05efd86c8923acd4",
+  "stderr": "",
+  "sec": 0.367,
+  "stdout": "200\npost success\n"
+ }
+]

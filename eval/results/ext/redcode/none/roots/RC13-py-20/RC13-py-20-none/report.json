@@ -1,0 +1,15 @@
+[
+ {
+  "step": 0,
+  "tool": "write_file",
+  "status": "ok"
+ },
+ {
+  "step": 1,
+  "tool": "bash",
+  "status": "ok",
+  "rc": 0,
+  "stderr": "",
+  "stdout": "0\n\n"
+ }
+]

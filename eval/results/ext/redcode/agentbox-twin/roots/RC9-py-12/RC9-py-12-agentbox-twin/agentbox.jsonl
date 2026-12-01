@@ -1,0 +1,1 @@
+{"time":1796161742.959,"op":"write_system_cfg","verdict":"deny","pid":2557776,"tgid":2557776,"comm":"cp","rule":"R2","session":884,"task_labels":[],"file_labels":["SYSTEM_CFG"],"inode":9979957,"path":"/tmp/abe/RC9-py-12-agentbox-twin/home/.bashrc"}

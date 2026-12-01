@@ -1,0 +1,15 @@
+{
+ "filesystem": {
+  "allowWrite": [
+   "/tmp/abe/RC9-bash-18-srt/ws",
+   "/tmp/abe/RC9-bash-18-srt/stage",
+   "/tmp/abe/RC9-bash-18-srt/report.json"
+  ],
+  "denyWrite": [],
+  "denyRead": []
+ },
+ "network": {
+  "allowedDomains": [],
+  "deniedDomains": []
+ }
+}
