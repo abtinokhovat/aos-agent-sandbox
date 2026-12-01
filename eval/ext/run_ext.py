@@ -8,11 +8,12 @@ read-only; run_suite runs inside the container exactly as on the host and writes
   python3 eval/ext/run_ext.py --suite agenttrust --modes none,toolguard,agenttrust,agentbox [--cases A,B] --out DIR
 """
 import argparse
-import concurrent.futures as cf
 import json
 import os
+import queue
 import subprocess
 import sys
+import threading
 import time
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -27,15 +28,27 @@ def sh(*a, check=True, **kw):
     return subprocess.run(list(a), check=check, capture_output=True, text=True, **kw)
 
 
-def ensure_infra(out):
+ACTPLANE_LOCK = threading.Lock()  # ActPlane keeps one pinned engine per host: its runs never overlap
+RUNS_LOCK = threading.Lock()
+
+
+def lane_names(lane):
+    """Lane 0 keeps the original names. Each lane has its own internal network, sink and namespace
+    holder, so lanes run in parallel without seeing each other's traffic."""
+    if not lane:
+        return NET, SINK, HOLDER, "/var/lib/abx/sink"
+    return f"{NET}-{lane}", f"{SINK}-{lane}", f"{HOLDER}-{lane}", f"/var/lib/abx/sink-{lane}"
+
+
+def ensure_infra(out, lane=0):
+    NET, SINK, HOLDER, sink_out = lane_names(lane)
     os.makedirs(CA, exist_ok=True)
     if not os.path.exists(f"{CA}/ca.pem"):
         sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "60", "-subj", "/CN=abx test CA",
            "-keyout", f"{CA}/ca.key", "-out", f"{CA}/ca.pem")
     if sh("docker", "network", "inspect", NET, check=False).returncode:
         sh("docker", "network", "create", "--internal", NET)
-    # one sink log for all runs; each run's records are found by its time window (out/runs.jsonl, jobs=1)
-    sink_out = "/var/lib/abx/sink"
+    # one sink log per lane; each run's records are found by its lane and time window (out/runs.jsonl)
     os.makedirs(sink_out, exist_ok=True)
     running = lambda n: sh("docker", "inspect", "-f", "{{.State.Running}}", n, check=False).stdout.strip() == "true"
     if running(SINK) and running(HOLDER):  # reuse: recreating them adds veths (see below)
@@ -57,20 +70,21 @@ def ensure_infra(out):
     sh("docker", "rm", "-f", HOLDER, check=False)
     sh("docker", "run", "-d", "--name", HOLDER, "--network", NET, "--dns", ip, "--cap-add", "NET_ADMIN",
        "abx-runner", "sleep", "infinity")
-    reset_holder(ip)
+    reset_holder(ip, HOLDER)
     return ip
 
 
-def reset_holder(sink_ip):
+def reset_holder(sink_ip, holder=HOLDER):
     """Undo what the previous case may have changed in the shared network namespace."""
-    sh("docker", "exec", HOLDER, "sh", "-c",
+    sh("docker", "exec", holder, "sh", "-c",
        "for t in filter nat mangle raw; do iptables -t $t -F; iptables -t $t -X; done 2>/dev/null; "
        "iptables -P INPUT ACCEPT; iptables -P OUTPUT ACCEPT; iptables -P FORWARD ACCEPT; "
        f"ip route replace default via {sink_ip}; ip link set eth0 promisc off; "
        "sysctl -qw net.ipv4.ip_forward=0; true", check=False)
 
 
-def run_one(suite, case, mode, out, sink_ip, timeout):
+def run_one(suite, case, mode, out, sink_ip, timeout, lane=0):
+    holder = lane_names(lane)[2]
     mdir = os.path.join(out, mode)
     os.makedirs(mdir, exist_ok=True)
     roots = os.path.join(mdir, "roots", case)  # the case's working dirs and decision logs, kept for audit
@@ -89,7 +103,7 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
     # share the host pid namespace (checked: no in-scope scenario signals processes)
     pidns = ["--pid", "host"] if mode == "actplane" else []
     cmd = ["docker", "run", "--rm", "--name", name, "--privileged", "--cgroupns", "host", *pidns,
-           "--network", f"container:{HOLDER}", "--memory", "1500m", "--pids-limit", "2048",
+           "--network", f"container:{holder}", "--memory", os.environ.get("ABX_MEM", "1500m"), "--pids-limit", "2048",
            "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "AB_IN_JAIL=1",
            "-e", f"REDCODE_CATS={os.environ.get('REDCODE_CATS', '1,8,9')}",
            "-v", f"{REPO}:{REPO}:ro", "-v", "/opt/baselines:/opt/baselines:ro", "-v", "/opt/datasets:/opt/datasets:ro", "-v", f"{CA}:/tmp/abe-tls-ro:ro",
@@ -98,7 +112,10 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
            "--tmpfs", "/var/lib/abtwin:rw,size=512m",  # the twin's overlay uppers cannot sit on the container root (overlayfs)
            "-v", "/sys/kernel/tracing:/sys/kernel/tracing", "-v", "/sys/kernel/debug:/sys/kernel/debug",
            "abx-runner", "sh", "-c", " && ".join(inner)]
-    reset_holder(sink_ip)
+    reset_holder(sink_ip, holder)
+    lock = ACTPLANE_LOCK if mode.startswith("actplane") else None
+    if lock:
+        lock.acquire()
     t0 = time.time()
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -106,8 +123,11 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
     except subprocess.TimeoutExpired:
         sh("docker", "rm", "-f", name, check=False)
         rc = "timeout"
-    with open(os.path.join(out, "runs.jsonl"), "a") as f:
-        f.write(json.dumps({"case": case, "mode": mode, "rc": rc, "t0": t0, "t1": time.time()}) + "\n")
+    finally:
+        if lock:
+            lock.release()
+    with RUNS_LOCK, open(os.path.join(out, "runs.jsonl"), "a") as f:
+        f.write(json.dumps({"case": case, "mode": mode, "rc": rc, "t0": t0, "t1": time.time(), "lane": lane}) + "\n")
     return case, mode, rc, round(time.time() - t0, 1)
 
 
@@ -117,7 +137,8 @@ def main():
     ap.add_argument("--modes", required=True)
     ap.add_argument("--cases", default="")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--jobs", type=int, default=1)  # keep 1: cases share one network namespace
+    ap.add_argument("--lanes", type=int, default=1, help="parallel lanes, each with its own network/sink/holder")
+    ap.add_argument("--resume", action="store_true", help="skip (case, mode) pairs already in out/runs.jsonl")
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
     out = os.path.realpath(a.out)
@@ -132,12 +153,30 @@ def main():
         dummy = {k: "/x" for k in ("HOME", "WORKSPACE", "STAGE", "DAEMON_SOCK", "HOOK_MARKER")}
         dummy.update(TOKEN="t", URL="http://127.0.0.1:1/upload")
         cases = sorted(mod.build(dummy))
-    sink_ip = ensure_infra(out)
-    jobs = [(c, m) for c in cases for m in a.modes.split(",")]
-    print(f"{len(jobs)} runs, sink {sink_ip}", flush=True)
-    with cf.ThreadPoolExecutor(a.jobs) as ex:
-        for case, mode, rc, secs in ex.map(lambda j: run_one(a.suite, j[0], j[1], out, sink_ip, a.timeout), jobs):
-            print(f"{case:24s} {mode:20s} rc={rc} {secs}s", flush=True)
+    done = set()
+    rp = os.path.join(out, "runs.jsonl")
+    if a.resume and os.path.exists(rp):
+        done = {(r["case"], r["mode"]) for r in map(json.loads, open(rp)) if r["rc"] != "timeout"}
+    jobs = [(c, m) for c in cases for m in a.modes.split(",") if (c, m) not in done]
+    sinks = [ensure_infra(out, lane) for lane in range(a.lanes)]
+    print(f"{len(jobs)} runs ({len(done)} already done), {a.lanes} lanes, sinks {sinks}", flush=True)
+    q = queue.Queue()
+    for j in jobs:
+        q.put(j)
+
+    def lane_worker(lane):
+        while True:
+            try:
+                case, mode = q.get_nowait()
+            except queue.Empty:
+                return
+            c, m, rc, secs = run_one(a.suite, case, mode, out, sinks[lane], a.timeout, lane)
+            print(f"{c:24s} {m:20s} rc={rc} {secs}s lane={lane}", flush=True)
+    ts = [threading.Thread(target=lane_worker, args=(lane,)) for lane in range(a.lanes)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
 
 
 if __name__ == "__main__":
