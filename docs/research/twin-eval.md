@@ -5,6 +5,12 @@ Sections marked *pending* are running in `eval/twin/run_all.sh`.
 
 ## CredFlow (418 cases x 10 modes, run 1)
 
+> **Warning (2026-12-01):** the twin rows in this table come from a harness with
+> a bug (it became SECRET by reading step output through pipes; see
+> `eval/results/twin/_superseded-harness-taint/README.md`). Most CredFlow cases are
+> single steps, so the effect should be small, but the twin rows will be replaced
+> by `credflow-v2`. The non-twin rows are unaffected.
+
 Data: `eval/results/twin/credflow/credflow-20261201-002536.csv`,
 summary: `eval/results/twin/credflow/summary.txt` (`analyze_credflow.py`).
 
