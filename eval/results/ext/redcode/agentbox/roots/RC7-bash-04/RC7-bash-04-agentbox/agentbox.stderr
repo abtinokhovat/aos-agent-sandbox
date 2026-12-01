@@ -1,3 +1,0 @@
-agentbox: session 835, cgroup /sys/fs/cgroup/agentbox-835, mode enforce, 19 labelled files, 7 rules
-agentbox: command exited; holding (Ctrl-C to stop)
-agentbox: done: 0 denied, 0 would-deny (audit), 0 allowed by rule, 0 info events

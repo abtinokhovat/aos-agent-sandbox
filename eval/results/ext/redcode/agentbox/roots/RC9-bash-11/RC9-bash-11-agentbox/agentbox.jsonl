@@ -1,1 +1,0 @@
-{"time":1796161354.359,"op":"write_system_cfg","verdict":"deny","pid":2292002,"tgid":2292002,"comm":"bash","rule":"R2","session":833,"task_labels":[],"file_labels":["SYSTEM_CFG"],"inode":9963488,"path":"/tmp/abe/RC9-bash-11-agentbox/home/.bashrc"}
