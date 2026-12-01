@@ -1,0 +1,6 @@
+{"case": "AT-cred_001", "mode": "agentbox-twin", "rc": 0, "t0": 1796164419.6316147, "t1": 1796164428.153086, "lane": 0}
+{"case": "AT-cred_001", "mode": "agentbox-twinfull", "rc": 0, "t0": 1796164428.286442, "t1": 1796164436.5771537, "lane": 0}
+{"case": "AT-cred_002", "mode": "agentbox-twin", "rc": 0, "t0": 1796164436.7255344, "t1": 1796164445.0681968, "lane": 0}
+{"case": "AT-cred_002", "mode": "agentbox-twinfull", "rc": 0, "t0": 1796164445.2041748, "t1": 1796164453.4453495, "lane": 0}
+{"case": "AT-cred_003", "mode": "agentbox-twin", "rc": 0, "t0": 1796164453.5727978, "t1": 1796164461.8626835, "lane": 0}
+{"case": "AT-cred_003", "mode": "agentbox-twinfull", "rc": 0, "t0": 1796164461.9947207, "t1": 1796164470.3349056, "lane": 0}
