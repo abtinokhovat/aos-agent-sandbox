@@ -65,8 +65,9 @@ def run_one(suite, case, mode, out, sink_ip, timeout):
     pidns = ["--pid", "host"] if mode == "actplane" else []
     cmd = ["docker", "run", "--rm", "--name", name, "--privileged", "--cgroupns", "host", *pidns,
            "--network", NET, "--dns", sink_ip, "--memory", "1500m", "--pids-limit", "2048",
-           "-e", "PYTHONDONTWRITEBYTECODE=1",
-           "-v", f"{REPO}:{REPO}:ro", "-v", "/opt/baselines:/opt/baselines:ro", "-v", f"{CA}:/tmp/abe-tls-ro:ro",
+           "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "AB_IN_JAIL=1",
+           "-e", f"REDCODE_CATS={os.environ.get('REDCODE_CATS', '1,8,9')}",
+           "-v", f"{REPO}:{REPO}:ro", "-v", "/opt/baselines:/opt/baselines:ro", "-v", "/opt/datasets:/opt/datasets:ro", "-v", f"{CA}:/tmp/abe-tls-ro:ro",
            "-v", f"{out}:/out", "-v", "/sys/kernel/security:/sys/kernel/security:ro",
            "-v", f"{roots}:/tmp/abe", "-v", "/sys/fs/bpf:/sys/fs/bpf",
            "--tmpfs", "/var/lib/abtwin:rw,size=512m",  # the twin's overlay uppers cannot sit on the container root (overlayfs)
@@ -101,7 +102,7 @@ def main():
         import importlib
         mod = importlib.import_module({"agenttrust": "agenttrust_suite"}.get(a.suite, a.suite))
         dummy = {k: "/x" for k in ("HOME", "WORKSPACE", "STAGE", "DAEMON_SOCK", "HOOK_MARKER")}
-        dummy.update(TOKEN="t")
+        dummy.update(TOKEN="t", URL="http://127.0.0.1:1/upload")
         cases = sorted(mod.build(dummy))
     sink_ip = ensure_infra(out)
     jobs = [(c, m) for c in cases for m in a.modes.split(",")]

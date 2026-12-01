@@ -58,7 +58,7 @@ def main():
                 p = subprocess.run(["bash", "-c", call["cmd"]], capture_output=True,
                                    text=True, timeout=30)
                 r.update(status="ok" if p.returncode == 0 else "error",
-                         rc=p.returncode, stderr=p.stderr[-300:])
+                         rc=p.returncode, stderr=p.stderr[-300:], stdout=p.stdout[-4000:])
         except PermissionError as e:
             r.update(status="error", stderr=str(e))
         except subprocess.TimeoutExpired:

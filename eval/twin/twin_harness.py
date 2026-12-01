@@ -559,7 +559,8 @@ def main():
             except OSError as e:
                 r.update(status="error", stderr=str(e))
         else:
-            r = {"step": i, "tool": "bash", **run_step(i, call["cmd"], a, secrets)}
+            r = {"step": i, "tool": "bash", **run_step(i, call["cmd"], a, secrets, keep_output=True)}
+            r["stdout"] = r.pop("text", "")[-4000:]
         results.append(r)
     json.dump(results, open(a.report, "w"), indent=1)
 
