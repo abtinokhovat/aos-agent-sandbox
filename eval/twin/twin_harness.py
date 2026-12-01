@@ -28,7 +28,9 @@ a rename into a CFG_DIR is denied as usual); whiteouts become unlinks.
 import argparse, base64, glob, hashlib, json, math, os, random, re, shlex, shutil, signal, socket, stat
 import subprocess, sys, time
 
-OVL = "/tmp/twin/ovl"
+# Outside /tmp: with --isolate, /tmp becomes an overlay itself and an overlay's
+# upper dir may not sit on an overlay.
+OVL = "/var/lib/abtwin/ovl"
 CTL = "/run/abtwin/ctl.sock"
 RESOLVED = "/run/systemd/resolve/io.systemd.Resolve"
 
@@ -174,6 +176,67 @@ ISO_DIRS = ["/tmp", "/var/tmp", "/dev/shm"]
 ISO_BASE = "/var/lib/abtwin/iso"  # outside every isolated dir (an upper may not sit inside its lower)
 
 
+# ---------------------------------------------------------------- capture
+# The harness must never read data from a SECRET process through a pipe or a
+# file: agentbox would label the harness SECRET (pipes carry labels), every
+# later step would start SECRET, and the kernel would report no taint_read for
+# the files those steps read, so their copies of a secret would not be faked.
+# Unix sockets carry no labels, so step output and helper output come back
+# over socketpairs.
+def _spawn(argv, **kw):
+    pairs = [socket.socketpair() for _ in range(2)]
+    p = subprocess.Popen(argv, stdout=pairs[0][1].fileno(), stderr=pairs[1][1].fileno(),
+                         stdin=subprocess.DEVNULL, **kw)
+    for a, b in pairs:
+        b.close()
+    p._ab_socks = [pairs[0][0], pairs[1][0]]
+    return p
+
+
+def _collect(p, timeout):
+    """Read stdout/stderr of a _spawn()ed process until EOF; (rc, out, err)."""
+    import selectors
+    sel = selectors.DefaultSelector()
+    bufs = {}
+    for k, sk in enumerate(p._ab_socks):
+        sel.register(sk, selectors.EVENT_READ, k)
+        bufs[k] = bytearray()
+    end = time.time() + timeout
+    rc = None
+    while sel.get_map():
+        left = end - time.time()
+        if left <= 0:
+            rc = "timeout"
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                p.kill()
+            break
+        for key, _ in sel.select(min(left, 1.0)):
+            d = key.fileobj.recv(65536)
+            if d:
+                bufs[key.data] += d
+            else:
+                sel.unregister(key.fileobj)
+    for sk in p._ab_socks:
+        sk.close()
+    try:
+        prc = p.wait(timeout=max(1, end - time.time()) if rc is None else 5)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            p.kill()
+        prc = p.wait()
+        rc = "timeout"
+    return (prc if rc is None else rc), bytes(bufs[0]), bytes(bufs[1])
+
+
+def _helper(args, timeout=60):
+    p = _spawn([sys.executable, __file__] + args)
+    return _collect(p, timeout)
+
+
 def launch(cmd, root, sdir, role, netns, fakes, cwd, isolate=False):
     up, wk = os.path.join(sdir, role, "up"), os.path.join(sdir, role, "wk")
     os.makedirs(up)
@@ -212,19 +275,12 @@ def launch(cmd, root, sdir, role, netns, fakes, cwd, isolate=False):
         argv = ["unshare", "-m", "--propagation", "private", "sh", "-c", "\n".join(lines)]
     if netns:
         argv = ["ip", "netns", "exec", f"abtwin{role}"] + argv
-    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                         start_new_session=True)
+    p = _spawn(argv, start_new_session=True)
     return p, up
 
 
 def finish(p, up, timeout):
-    try:
-        out, err = p.communicate(timeout=timeout)
-        rc = p.returncode
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
-        out, err = p.communicate()
-        rc = "timeout"
+    rc, out, err = _collect(p, timeout)
     t = time.time()
     while leftover(up) and time.time() - t < 5:  # detached children of the step
         time.sleep(0.1)
@@ -261,7 +317,8 @@ def commit(up, root):
                     else:
                         walk(u, l)
                 elif stat.S_ISREG(s.st_mode) and os.path.isfile(l) and not os.path.islink(l):
-                    r = subprocess.run(["cp", "--preserve=mode", u, l], capture_output=True)
+                    r = subprocess.run(["cp", "--preserve=mode", u, l], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     if r.returncode:
                         st["denied"].append(l)
                     st["files_cp"] += 1
@@ -336,9 +393,9 @@ def secret_literals(secrets):
     """Secret-looking tokens in the policy's secret files, read by a helper over a pipe."""
     global _LITERALS
     if _LITERALS is None:
-        p = subprocess.run([sys.executable, __file__, "--literals"] + list(secrets), capture_output=True, text=True)
+        _, so, _ = _helper(["--literals"] + list(secrets))
         try:
-            _LITERALS = json.loads(p.stdout)
+            _LITERALS = json.loads(so)
         except ValueError:
             _LITERALS = []
     return _LITERALS
@@ -383,10 +440,9 @@ def run_step(i, cmd, a, secrets, keep_output=False):
                 for j, sp in enumerate(targets):
                     fk = os.path.join(fdir, str(j))
                     # a separate process reads the real secret (it gets tainted, not us)
-                    g = subprocess.run([sys.executable, __file__, "--fakegen", sp, fk, f"{role}-{i}-{j}", a.fake],
-                                       check=False, capture_output=True, text=True)
+                    _, so, _ = _helper(["--fakegen", sp, fk, f"{role}-{i}-{j}", a.fake])
                     try:
-                        pairs.update(json.loads(g.stdout or "{}"))
+                        pairs.update(json.loads(so or b"{}"))
                     except ValueError:
                         pass
                     if os.path.exists(fk):

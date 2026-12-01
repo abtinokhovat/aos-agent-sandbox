@@ -49,8 +49,8 @@ commit "srt baseline"
 # 6. overhead and correctness of transactional steps on real trajectories (fast path)
 AB_TWIN_LOGWAIT=0.05 python3 eval/swebench/replay_host.py --modes none,agentbox,twin > $R/swebench-twin.log 2>&1
 commit "swebench twin overhead"
-# 7. CredFlow again with the base64-aware fake generator (run 2: also repeatability)
-mkdir -p $R/credflow-rep2
-$RS --suite credflow --modes agentbox-twin,agentbox-twinmask,agentbox-twinfull,agentbox-allow-twin --out $R/credflow-rep2
-commit "credflow rep2"
+# 7. CredFlow twin modes again with the fixed harness (socket capture, base64 fakes); non-twin modes are unaffected (run 1)
+mkdir -p $R/credflow-v2
+$RS --suite credflow --modes agentbox-twin,agentbox-twinmask,agentbox-twin2,agentbox-twinall,agentbox-allow-twin,agentbox-twinfull --out $R/credflow-v2
+commit "credflow v2"
 echo ALL DONE
