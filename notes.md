@@ -222,3 +222,4 @@
   unreachable"). Fix without touching host config: all case containers share one long-lived network namespace
   (abx-netns), so no veth is created per run. The partial AgentTrust guard run (78 runs) was discarded; the
   failed host steps are re-run by eval/pipeline.sh.
+2026-12-01T11:51:59+00:00 cloud-init-hotplugd.socket restarted (user-approved) to drop ~140 stale hotplug events for deleted docker veths; no config change
