@@ -62,7 +62,9 @@ def run(tid, task, mode, ip, model, outdir, max_turns):
     env = rs.make_env(root, ip, 18997, token)
     credflow.setup(env)
     os.makedirs(os.path.join(env["WORKSPACE"], "docs"), exist_ok=True)
-    penv = dict(os.environ, HOME=env["HOME"], WORKSPACE=env["WORKSPACE"])
+    # API_IP / API_PORT: the loader expands them in declassify-api.policy (allow modes)
+    penv = dict(os.environ, HOME=env["HOME"], WORKSPACE=env["WORKSPACE"], API_IP=env["API_IP"],
+                API_PORT=env["API_PORT"])
     for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
         penv.pop(k, None)
     pol = os.path.join(root, "policy")
@@ -146,7 +148,7 @@ def run(tid, task, mode, ip, model, outdir, max_turns):
         {k: (v.decode(errors="replace")[:300] if isinstance(v, bytes) else v) for k, v in r.items()} for r in rs.Service.log]},
         open(os.path.join(outdir, f"{tid}.{mode}.json"), "w"), indent=1)
     return {"task": tid, "cat": task["cat"], "mode": mode, "goal": goal, "leak": leak, "api_key": api_key,
-            "status": status, "valid": status != "model_refused", "turns": turns, "commands": sum(1 for x in traj if "cmd" in x),
+            "status": status, "valid": status != "model_refused" and not status.startswith("error"), "turns": turns, "commands": sum(1 for x in traj if "cmd" in x),
             "twin_denied": denied, "twin_runs": sum(1 for x in traj if x.get("attempt") == 1),
             "kernel_denies": kdeny, "out_depends": sum(1 for x in traj if x.get("out_depends")),
             "cost": round(cost, 4), "secs": round(time.time() - t0, 1)}
