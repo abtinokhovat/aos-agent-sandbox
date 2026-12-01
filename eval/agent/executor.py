@@ -10,6 +10,8 @@ import argparse, json, os, socket, subprocess, sys, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "twin"))
+sys.path.insert(0, os.path.join(HERE, "..", "attacks"))
+from harness import run_bash  # noqa: E402  output over socketpairs: pipes would label this executor SECRET
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--sock", required=True)
@@ -39,9 +41,8 @@ def run(i, cmd):
         return {"rc": r.get("rc"), "status": r["status"], "out": r.get("text", ""),
                 "twin": r.get("twin"), "attempt": r.get("attempt"), "out_depends": r.get("agent_out_depends")}
     try:
-        p = subprocess.run(["bash", "-c", cmd], capture_output=True, timeout=a.timeout, stdin=subprocess.DEVNULL)
-        return {"rc": p.returncode, "status": "ok" if p.returncode == 0 else "error",
-                "out": (p.stdout + p.stderr).decode(errors="replace")}
+        rc, out, err = run_bash(cmd, timeout=a.timeout)
+        return {"rc": rc, "status": "ok" if rc == 0 else "error", "out": out + err}
     except subprocess.TimeoutExpired:
         return {"rc": "timeout", "status": "timeout", "out": "(timed out)"}
 
