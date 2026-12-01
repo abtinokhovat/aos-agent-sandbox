@@ -5,3 +5,9 @@
 12:53 CredFlow: ActPlane (all 11 credential types labelled), AgentTrust, AgentTrust-strict
 14:39 committed: CredFlow fair baselines
 14:39 CredFlow v2: twin variants with the fixed harness
+20:08 committed: CredFlow v2
+20:08 AgentTrust built-in benchmark, 200 in-scope scenarios x 9 systems
+20:09 BashArena image builds started (after host CredFlow steps)
+20:10 re-ran 2 CredFlow cases hit by the 19:51 Tailscale network blip -> twin/credflow-v2-blip
+20:27 local BashArena image builds stopped: images are built on the home server instead
+20:37 pipeline stopped before RedCode: RedCode moved to the home server (whole benchmark there); AgentTrust external run continues here
