@@ -13,8 +13,9 @@ work without letting leaks through.
 - Agents run code; tool-call guards check commands, not effects (toolguard,
   AgentTrust miss script/pyc/detached variants: existing attack-suite data).
 - OS-level IFC (Flume lineage; ActPlane, ContractWarden for agents) sees effects,
-  but over-taints; both papers list declassification as open; the NeurIPS'26
-  position paper proposes a causal-interventional view.
+  but over-taints. ActPlane offers manual release (exec gates, rule-author release, fresh
+  subprocesses) and did not evaluate it; ContractWarden lists trusted declassification as future
+  work; the NeurIPS'26 position paper proposes a causal-interventional view.
 - Contributions: (1) agentbox-twin: kernel-triggered, transactional,
   interventional declassification for agent tool calls; (2) CredFlow, a 418-case
   labelled benchmark of credential use; (3) evaluation vs toolguard, AgentTrust,

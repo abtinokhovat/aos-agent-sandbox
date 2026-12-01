@@ -122,7 +122,7 @@ FIG("fig1_pyramid.png", "Figure 2. Agent risks grouped by layer. I chose one lay
 P("I chose the highlighted layer because:")
 B([("It is where simple guards fail. ", "A leak split over several commands, a script or a background process looks harmless one command at a time{stac,actplane}."),
    ("The OS can see it. ", "Every file read, process and connection passes through the kernel."),
-   ("It has a known open problem. ", "Existing kernel-level systems, ActPlane{actplane} and ContractWarden{contract}, block too much legitimate work and leave the fix for future work. A position paper calls for exactly this kind of systems-level, cause-and-effect approach{sysprob}.")])
+   ("It has a known open problem. ", "Existing kernel-level systems block legitimate work that touched a secret: ActPlane{actplane} offers manual release (trusted gate programs, rule-author release) but did not evaluate it, and ContractWarden{contract} lists trusted declassification as future work. A position paper calls for exactly this kind of systems-level, cause-and-effect approach{sysprob}.")])
 P("Out of scope on purpose: prompt injection{agentdojo} and harmful requests{agentharm} (inside the model), kernel escapes{escape} (a different field), file deletion{yolofs} and resource abuse (handled by backups and limits).")
 
 H("3. What I built")

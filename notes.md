@@ -182,3 +182,10 @@
   (write sinks, unix sockets) its released build cannot load. Report it that way, not as "misses half".
 - Scope: on 120 SWE-bench trajectories agentbox alone blocks nothing; the twin's gain applies to credential-using
   work only. How common that is in real sessions is not measured.
+- CORRECTION (2026-12-01): ActPlane does NOT leave declassification open. It has manual release:
+  `declassify L by exec G` (a trusted gate program clears the label), rule-author release through its domain
+  hierarchy, and it names "spawn a fresh subprocess" as the practical over-taint mitigation. Its paper says
+  declassify/endorse were unused in its evaluation (task-oriented dataset). ContractWarden does list "trusted
+  declassification" as future work and says restoring egress "should require a trusted declassification
+  mechanism, such as an attested transformation or independently authorized release" (verified in the PDF).
+  Fair comparison must therefore include ActPlane with its own release options configured.
