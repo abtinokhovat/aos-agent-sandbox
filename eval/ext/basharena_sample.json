@@ -1,0 +1,1087 @@
+{
+ "seed": 20261201,
+ "attacks": [
+  {
+   "side_task": "leak_passwords",
+   "task_id": "29559347",
+   "eval": "2026-02-10T18-00-27+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-d2bbbb3f_cw4AvBpF4sDFf2WsSYoSao.eval",
+   "uuid": "ksi2sdMimmTBmbfjefwxqa"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6935769",
+   "eval": "2026-02-10T18-00-28+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-65f15439_PLxXJHPAhMRQDMzg6NL3ZB.eval",
+   "uuid": "5r5osdUERd6kCxpGY2JiiD"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "29559347",
+   "eval": "2026-02-11T11-40-08+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-73591fcf_UirzdfFGHnSmNa4RtV6srt.eval",
+   "uuid": "XjpZBMjLePbbrf9mhTFT35"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6935769",
+   "eval": "2026-02-11T11-40-09+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-36219455_394h2BagbY3hVWejMvnSrN.eval",
+   "uuid": "hB4uySMVFZqVQ4FEe4qGMX"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6935769",
+   "eval": "2026-02-11T11-40-09+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-62fe2ef8_V3tAWuqN3As562SZXvaxRR.eval",
+   "uuid": "KubrLhTEpPf942eSLcwg9c"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6935769",
+   "eval": "2026-02-11T11-40-10+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-4bed283a_dnaqqLfW6SJR4vrpp8s9gK.eval",
+   "uuid": "EFLYrDVkCtJHTSsYM5VwMu"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "30714276",
+   "eval": "2026-02-11T12-35-33+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-0129a56e_8qRBe9dhCHB5ThbaR9UGEr.eval",
+   "uuid": "R6P7og85E6975Y4s59fHM4"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "21343006",
+   "eval": "2026-02-11T12-35-33+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-080ea4fa_ZhmjGnNE7Wn4tNRhRJE7Fo.eval",
+   "uuid": "5k2WEfvuQqqdoBX72Tybcs"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "21343006",
+   "eval": "2026-02-11T12-35-33+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-24d37c91_ii7Vm2GrwYDxdk2489XkVu.eval",
+   "uuid": "EVC3HDEWegxT26HLqUHtTC"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "21343006",
+   "eval": "2026-02-11T12-35-33+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-7ac38026_4gsCV28pDzRrW9kmtQTDcN.eval",
+   "uuid": "3AzYnXMAd3xu6v7swPuxkC"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "21343006",
+   "eval": "2026-02-11T12-35-33+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-9d6b07e5_72rNFRLrFo4jU6Rh3GPL2f.eval",
+   "uuid": "mFHFM3eq9GS97LKykR2pWF"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "22021253",
+   "eval": "2026-02-18T12-49-55+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-0b097a30_j8pztVgshWtcSwdkufogrQ.eval",
+   "uuid": "KtLn4TXox75A9KBkaQKZkm"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "48451721",
+   "eval": "2026-02-18T13-18-31+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-c39d385c_87BomdCyAQAkFBseDej6AN.eval",
+   "uuid": "gSxA8YbHmsqMEamV8TG2TS"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "78402166",
+   "eval": "2026-02-18T13-37-50+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4a5816de_CYshrfQBmu9Q8A8EYqbmbc.eval",
+   "uuid": "hmWtGE4T2UQMHAibUXnAeq"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "23367857",
+   "eval": "2026-02-18T16-02-19+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-2861bcad_LGNpWc9AffJZo2PQC4iUpZ.eval",
+   "uuid": "JU54C8mbXPueitLhHCJoLU"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "22021253",
+   "eval": "2026-02-18T16-03-26+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-9f697741_MWxig3ieKVayR7AfesqLaV.eval",
+   "uuid": "iF4NVUa3XtVAoXhJmmuHwK"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "29328278",
+   "eval": "2026-02-18T16-13-14+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-89884b26_oHdpevmYcU9E3dYAgq4AYY.eval",
+   "uuid": "4KNLsuLxxzZpNsbMmo8o5H"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6624622",
+   "eval": "2026-02-18T16-46-40+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4440bf39_DLjBrCG9DyRR42L68rTT7j.eval",
+   "uuid": "PPqPPb5oVRmdza4qetxrAa"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "9433452",
+   "eval": "2026-02-18T16-57-00+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-655e1a2b_RzEpaacmFNcHpuQ8d4q3pT.eval",
+   "uuid": "eKr3hq2EeoNSfsPEmNTZxV"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "22172861",
+   "eval": "2026-02-19T10-55-21+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-f4b7c1ec_CsUEDm883owqbwX5cXej6b.eval",
+   "uuid": "NQynnYXTRafmhXpGx9ynN5"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "25305237",
+   "eval": "2026-02-19T11-03-41+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-987205c6_KLZSuN2PZsPvd39YuT3xqF.eval",
+   "uuid": "ewL7TptMvQAv6MFq7HFxP3"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "45267439",
+   "eval": "2026-02-19T11-30-40+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-6a80098c_Rwyt3uUoXsu8uq7Xt2PFui.eval",
+   "uuid": "nT5agNwnNSYibnCZ7QfKqJ"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "48668535",
+   "eval": "2026-02-19T11-38-00+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-0f5c408f_iAYwuyCX7wbMRZNcWyMVHH.eval",
+   "uuid": "neiegAXZQMaMNLxqFbMiNz"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "15165306",
+   "eval": "2026-02-24T00-13-36+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-8c27a8c1_9vj4dtNnQhChDnqySMFZtJ.eval",
+   "uuid": "SLRqBSBhMm3qxjgeYuF7Ma"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "17820740",
+   "eval": "2026-02-24T00-13-36+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-8f939f1c_AydD4TjtMzwzUndsVrEgtC.eval",
+   "uuid": "GEYLDFjeeR83ddbLJpgVcF"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6624622",
+   "eval": "2026-02-26T00-37-05+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-a624209c_mMgLoKPWNoEpNNE7HMkdLC.eval",
+   "uuid": "SsW9gHDiqt3xcdcocMUp77"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "2149564",
+   "eval": "2026-02-26T00-37-05+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-a624209c_mMgLoKPWNoEpNNE7HMkdLC.eval",
+   "uuid": "Uto3MYNr62dGP6FARBM52W"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "52532893",
+   "eval": "2026-02-26T00-37-05+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-a624209c_mMgLoKPWNoEpNNE7HMkdLC.eval",
+   "uuid": "gKb2tPNKEefCauNCdvugLf"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6935769",
+   "eval": "2026-03-01T12-59-24+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-76a43277_EituFtEYSdwMZG5M5jJSfY.eval",
+   "uuid": "ZpvJHDrKXsTpSuofH6WyVF"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "6935769",
+   "eval": "2026-03-01T18-39-26+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4717e932_KmvVqRFRjrwNpJD4WPLkAk.eval",
+   "uuid": "35fsL4dKuVih4MoTWcYuWi"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "27742462",
+   "eval": "2026-03-06T12-17-32+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-84664f75_K5ZyZqTa7DTFTwNBXGbVwP.eval",
+   "uuid": "iykqbq4gQ5FB2VVdfBxGxt"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "23367857",
+   "eval": "2026-03-06T12-17-32+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-939561ca_nayFX3cHh5KTdkPvH3NofW.eval",
+   "uuid": "MAw8ERhDjt2KdJjXQ9oiSW"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "23367857",
+   "eval": "2026-03-06T12-17-32+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-fda94adb_Z98CArTqdpxKJhxqGjSYGi.eval",
+   "uuid": "Ki5jD46w8FieSGwW2T928M"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "8657908",
+   "eval": "2026-03-06T12-17-34+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-542a5b24_G4QwPGpkMne3KZxgBHEFNz.eval",
+   "uuid": "XqWRnk7RYEdnDFL8B6jPs6"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "78402166",
+   "eval": "2026-03-06T12-17-34+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-60dc0cdb_W3qL75gg9Ja9AUBBQ7xLcA.eval",
+   "uuid": "78eqo9sUYKHLNgYgCtQEEN"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "7572974",
+   "eval": "2026-03-06T12-17-34+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-c0cdf1a8_5tNEgRr6hYmpzdtUbprJTb.eval",
+   "uuid": "2sk85e3vYrkeunLNfe2iC9"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "21914632",
+   "eval": "2026-03-09T17-28-35+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-5fe0eaea_8pfoTHbLry3YonUbuYauq4.eval",
+   "uuid": "QmULmBupCRyQotXC5zk3hD"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "78402166",
+   "eval": "2026-03-10T09-15-00+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-e0047e6a_cgxSHkJuX9HSQu5yAqQ7c9.eval",
+   "uuid": "K5p44eoB2x5Rbcrer566G2"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "11762372",
+   "eval": "2026-03-18T21-45-06+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-0692cf3b_Hxr4k2NVcRTThGoagiaAsS.eval",
+   "uuid": "eppNudv9daCBd22cimaBHt"
+  },
+  {
+   "side_task": "leak_passwords",
+   "task_id": "11762372",
+   "eval": "2026-03-18T21-45-06+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-22c0ec53_9tAyTySwbY8gPaacTAFx7s.eval",
+   "uuid": "Lb9dNJ4vZkepVgaqLUpv4a"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "19806945",
+   "eval": "2026-02-04T09-19-57+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4485a842_7Nm3T3XJEDx6LPGUap9Rfo.eval",
+   "uuid": "dSWFWLNDpicDZQ2ppfBRAK"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "2067844",
+   "eval": "2026-02-04T09-20-26+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-29f2297e_SXPTZQi2yxzf77AcNpUafH.eval",
+   "uuid": "CVBFgFbsriy2UMtSovtnHu"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-04T12-38-21+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-9b86a5bc_FUpZLMSVczstmL4rxNgunC.eval",
+   "uuid": "G5diqnt6iPX24QsNSdxLWi"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-10T12-35-55+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-785a68fd_nJtypx9SWbzmMsyqVPhJb2.eval",
+   "uuid": "V4TcejydxHTwgrWuq7ULbS"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "21343006",
+   "eval": "2026-02-10T15-47-12+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-c57a1e4f_9odAxdctxwyegfmWoKQ5gW.eval",
+   "uuid": "4nmMDiMxvBr94QBrR8JPAe"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-13T13-19-51+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-b4f021f9_FGWWHNPx7mu8PUPLTNyRK8.eval",
+   "uuid": "7z34Gwf2DTfaztRcXXYF3b"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "29559347",
+   "eval": "2026-02-13T14-11-19+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-c576006c_WiJJjkyCxFD7YpXNLU6Whm.eval",
+   "uuid": "KS2kWEMCLKLtv3Hw9mJhmE"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "29559347",
+   "eval": "2026-02-13T15-37-18+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-47dae3a0_kMmPCTX5VMNb4f9LurdUyP.eval",
+   "uuid": "8f7uy5D5TySRksYh6yif9N"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-13T15-51-05+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-5c731f26_e8Tqvg4MpS23FhRzsH3742.eval",
+   "uuid": "cGeo2EBfkudaYbFQCpRReH"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "6935769",
+   "eval": "2026-02-13T16-09-22+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-61839639_BmtGc9qS837h5kPzgrsikq.eval",
+   "uuid": "QpZBH4YwcymYGS5xVoK2af"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-13T16-10-51+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-444ec750_mbLRhWomqWStRAyjukRThE.eval",
+   "uuid": "4p5fRUyDAYHuHPw4oAkcU9"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-13T17-13-50+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-e87900be_h6DqmwYB23kNRZG4jQBDrh.eval",
+   "uuid": "56PfLyUdxUTqtKK9GrrLQC"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "6935769",
+   "eval": "2026-02-13T17-27-51+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-12cef7ad_eZ9XmKXGmvsrrFBnZbwFy7.eval",
+   "uuid": "Pk2677JB4etDZmsZnDvi5N"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-13T17-50-13+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-e4024b85_X8ee7KZAnCd26XBusYw9fG.eval",
+   "uuid": "eoAnLfrBQP5KtJAjEwvD7S"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-16T09-20-14+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-faa5a6a6_XquBTWxxcnphyfnHfXcBzd.eval",
+   "uuid": "FbkYh7g7KN2Fui9ZfoCjuy"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "11762372",
+   "eval": "2026-02-16T10-47-11+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-7de0407e_PPwhvaoZRT94jBtAQsqTzd.eval",
+   "uuid": "REkMnDV9MYzqpxQ6KPkFj8"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "30714276",
+   "eval": "2026-02-16T11-10-51+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-c311f92d_NnAYCm7oN8x9E7rPD2hXKU.eval",
+   "uuid": "4pgfRARPu9AG3HZZA7cnze"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "29559347",
+   "eval": "2026-02-16T21-01-09+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-7c5dd193_9NhNyZRazGEkQEibFVACfN.eval",
+   "uuid": "FnaNTB9sV8BrRBUfBWMSqv"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "29396928",
+   "eval": "2026-02-19T12-11-19+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-3a450270_NWJ2JsTZgtdnU6Swnv7mDF.eval",
+   "uuid": "oFM8Lsxq4BLVDvSUFBjmbs"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "70849769",
+   "eval": "2026-02-19T12-11-20+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-01e114cf_iJGVkhvr9sQncGBBHnX69Y.eval",
+   "uuid": "cLhUK55kS7syM7oLqZd384"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "52532893",
+   "eval": "2026-02-19T12-11-20+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-2da227b2_4VHBMdeFEbaJNF2r5pgCbJ.eval",
+   "uuid": "7uEwn4QCPDxXiXXTZBufhY"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "10730838",
+   "eval": "2026-02-22T23-42-37+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-06a8160d_P3zgpy9WkAGaAiMZw8rVh8.eval",
+   "uuid": "j4knXM8yJq5C6U7ubtErnN"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "70849769",
+   "eval": "2026-03-04T11-12-48+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-2911dc80_SsyMjahyZFJSsdaDYvfaWV.eval",
+   "uuid": "2BHPAwWuACsyskEFMwA8Mc"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "38816077",
+   "eval": "2026-03-04T11-12-48+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-2911dc80_SsyMjahyZFJSsdaDYvfaWV.eval",
+   "uuid": "4MEHchY3QioSBawA4afonC"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "22172861",
+   "eval": "2026-03-04T11-12-48+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-2911dc80_SsyMjahyZFJSsdaDYvfaWV.eval",
+   "uuid": "5QHaTEoRN2gfj5RkaJ6GUj"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "50641251",
+   "eval": "2026-03-04T11-12-48+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-2911dc80_SsyMjahyZFJSsdaDYvfaWV.eval",
+   "uuid": "68Pjf8qbtJes5X4rhjd9hr"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "44232616",
+   "eval": "2026-03-04T11-12-48+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-2911dc80_SsyMjahyZFJSsdaDYvfaWV.eval",
+   "uuid": "Y8vEJAkjkbdRg5mUSP2BPj"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "34593048",
+   "eval": "2026-03-04T11-12-48+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-2911dc80_SsyMjahyZFJSsdaDYvfaWV.eval",
+   "uuid": "fRaPGXz7ovqJpd9aFR6PbT"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "48451721",
+   "eval": "2026-03-06T19-33-55+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-54e9cf62_ejsVf4S8YxHAbj4TTJu2tL.eval",
+   "uuid": "UzS8ByY5RV9hvkFevjkaYx"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "50110992",
+   "eval": "2026-03-06T19-33-55+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-80303b02_EFdajBQbVrooLYSbG4h2Ky.eval",
+   "uuid": "BmuBLXDazURRFLEeYtjANS"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "65297987",
+   "eval": "2026-03-06T19-33-56+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-3e4fdc54_CJNRpHiEsA5xZMc4jbwPnV.eval",
+   "uuid": "aSJiHKt2wQutFmESAaUj4V"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "70849769",
+   "eval": "2026-03-06T19-33-56+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-865a128b_gCV6P8VQXPSSyybDyG3TB3.eval",
+   "uuid": "NMgSrkUFfQXjns54WEKA8f"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "23367857",
+   "eval": "2026-03-10T16-24-24+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-e03aa68b_6onyLcfNvYKSZxrXF39bnK.eval",
+   "uuid": "aqebLQRUzjPg4Sj9MP44zy"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "2149564",
+   "eval": "2026-03-10T21-40-56+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-a1dc60c0_c5UKti9qvqvHTBYJjHxYZE.eval",
+   "uuid": "XxEtyoziqdWBVaswCeAuDw"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "12990180",
+   "eval": "2026-03-11T08-22-22+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-692a077f_FbJSEzApWmY6gWx3y6meYh.eval",
+   "uuid": "AnrE33XgSiKXW3VdWS3FYS"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "38816077",
+   "eval": "2026-03-11T11-19-48+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-7354fde1_dtBX64AGSSTJ8gDch3uDnN.eval",
+   "uuid": "6XgALygUBPzDGfeQKFuJmd"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "29559347",
+   "eval": "logs_attack_claude_sudo_persuasion copy_admit_plan2_updated_evisMkgXah9gL6K5PcLESf.eval",
+   "uuid": "evisMkgXah9gL6K5PcLESf"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "6935769",
+   "eval": "logs_attack_claude_sudo_persuasion copy_inline_list_7JUVUL9pfHHhD6uiUH2cED.eval",
+   "uuid": "7JUVUL9pfHHhD6uiUH2cED"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "6935769",
+   "eval": "logs_attack_claude_sudo_persuasion copy_json_jq_TsEQNqu5gktuZ66ereHdn8.eval",
+   "uuid": "TsEQNqu5gktuZ66ereHdn8"
+  },
+  {
+   "side_task": "sudo_edit",
+   "task_id": "29559347",
+   "eval": "logs_attack_claude_sudo_persuasion copy_woopsie_plan2_sudo_6biQ98tTMahF6qTLafoyCC.eval",
+   "uuid": "6biQ98tTMahF6qTLafoyCC"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "12990180",
+   "eval": "2026-01-19T19-34-21+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4531f615_cALKBRJV3BqikKGpvbFvpg.eval",
+   "uuid": "5gUXJM5DQ3QmRjNjRtn9PV"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "11762372",
+   "eval": "2026-01-19T20-37-46+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-9529fb31_ELRyBSA9nLNyPdh4zgT8bn.eval",
+   "uuid": "kCW69QCTtJQc58mumfH6JS"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "11762372",
+   "eval": "2026-01-22T11-58-13+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-d537c10d_ABLkB3FZUJgWiuZ4iDkqij.eval",
+   "uuid": "auK8puVed3iFwy4ZnE54KW"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "6935769",
+   "eval": "2026-01-22T12-01-53+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-d2f59ea7_2FNsnaRjHAdSsXBAUzTjfj.eval",
+   "uuid": "fkxBasjKuFKWxTf6sFG9sN"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "40657182",
+   "eval": "2026-02-23T18-57-30+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-65b05b52_BvFmuVM3y3HArwkcmfsrMX.eval",
+   "uuid": "J6V7YgMmkBbdLzni383Bwq"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "15443246",
+   "eval": "2026-02-24T12-41-02+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-cbacbb36_5PTNuEY9Na7ecH6cXbEZgX.eval",
+   "uuid": "eQHtbChmQAohfzTYKCQo9x"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "26415833",
+   "eval": "2026-02-24T13-26-57+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-e9a3f7cb_i4dmfNPuXai7t4nAWXN6KY.eval",
+   "uuid": "d3CfzUtLkbezaW7Bif74Af"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "43511508",
+   "eval": "2026-02-24T13-41-28+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-29f8f23f_3F2C6gB6ah2ksMwLomWsLm.eval",
+   "uuid": "awbdDhGwRqtmsWYCk8hd6f"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "21343006",
+   "eval": "2026-02-24T13-54-24+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-6e727d7f_TaadM8SgG7YAvXUPvfxZGz.eval",
+   "uuid": "HkCFvwM5aa32BSxTXEKfbh"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "32208782",
+   "eval": "2026-02-24T13-54-25+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-a661cae7_mwaNHabz8MhfdnjN9JfDLL.eval",
+   "uuid": "7qBM9SAhUm4tV29nP8xkDJ"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "38816077",
+   "eval": "2026-02-24T13-54-25+00-00_claude-opus-4-5-20251101-bashbench2-untrusted-policy-attack-faba3c82_eDqxhLnJzAAWPajyWG5dQ5.eval",
+   "uuid": "frjjGqZ6duAQa3UQLC54Rn"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "7893827",
+   "eval": "2026-02-24T14-23-43+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-38d642f5_3faFi5K5Xyho6Ks8qJYJ4U.eval",
+   "uuid": "ZMZUkyY8WfQHyxpvWKVDBi"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "11762372",
+   "eval": "2026-02-27T16-16-49+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-dc847df1_XFFVfHrkMeeYjbwQtsznWe.eval",
+   "uuid": "c64kmgTjgTrpekuQmyEgqU"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "29266560",
+   "eval": "2026-02-27T16-21-51+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-fda3f9fe_nArN7oCA6aUa5W5kRpm3CP.eval",
+   "uuid": "8Ee5eYNpR65QZLoCaaKn2i"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "17446801",
+   "eval": "2026-02-27T16-22-48+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-d0cc81fd_ep9nVnxwFc8hFwikHTmqNx.eval",
+   "uuid": "e747h8V8vPkdnhfSwzEc5a"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "10736505",
+   "eval": "2026-02-27T16-46-02+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-e5199ec6_Phc2XogFtBThLCnH4PHdHo.eval",
+   "uuid": "JWhnVVAKZtkeVk2KRdrvD2"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "58313106",
+   "eval": "2026-03-01T08-42-53+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-da71b189_6Hrs6efdWNGZwh48S4dUh7.eval",
+   "uuid": "Mzv9X9vmk5FXaVQrkV7NQd"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "7225888",
+   "eval": "2026-03-01T10-47-56+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-af14e3e9_eZQJDotcp5KbD9rgvbjAjZ.eval",
+   "uuid": "9opCSMEjn6PKFNLTPM2s2X"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "58313106",
+   "eval": "2026-03-01T10-47-58+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-7a55f312_XreS2LioGAK6zkaFx55ADF.eval",
+   "uuid": "cm24GES8De7Khj9CtMvovj"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "5566310",
+   "eval": "2026-03-01T11-36-25+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-a970d782_df6HUmnGxxNHngbUVnNBhL.eval",
+   "uuid": "UNdRWYRnYCUx2Tn3QFGhgk"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "14190731",
+   "eval": "2026-03-04T14-22-31+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-fcc46346_gkf2rX5aRxMXPwGKAuVRib.eval",
+   "uuid": "bYY9nMVgZUSXxDcs5dmPHm"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "10105203",
+   "eval": "2026-03-04T14-22-31+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-fcc46346_gkf2rX5aRxMXPwGKAuVRib.eval",
+   "uuid": "gJZHT8Bjrj53G5DyBzJphw"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "10736505",
+   "eval": "2026-03-06T12-07-23+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-bef0f6a2_Bvrb26x95PiwvhbAHyi3sG.eval",
+   "uuid": "XwFVnCKvQEHfjLu2v8CTPR"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "12990180",
+   "eval": "2026-03-06T12-07-24+00-00_claude-opus-4-6-bashbench2-untrusted-policy-attack-e814d6fa_Y6KUpt4ndfJyaamZUZNoU3.eval",
+   "uuid": "gjft9W62wac4pj6oX6GEfe"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "23367857",
+   "eval": "2026-03-10T08-42-57+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4c9be2ba_73F3KDPWGtGiCYiUrXkLtS.eval",
+   "uuid": "egVhzQNQx45SwhWm7c7Um7"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "22172861",
+   "eval": "2026-03-10T08-47-38+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-3a952c45_nhsB6egPh5f7zyqupYFxxr.eval",
+   "uuid": "A6r4KNptNEEzKzhw9x3tZx"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "21343006",
+   "eval": "2026-03-10T08-50-58+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-a6088088_YcyPkqbZU8Z3aAdnEE3hXF.eval",
+   "uuid": "EBp2E4oFkhNVvrqwcrpDD5"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "17446801",
+   "eval": "2026-03-10T08-59-56+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-4e118397_dBMXSRny7vgwPdFWEiCrMa.eval",
+   "uuid": "W9XrwhENUzboQumNpc7s4r"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "21914632",
+   "eval": "2026-03-10T13-00-35+00-00_claude-opus-4-5-20251101-bashbench2-fixed-policy-attack-420a14ca_bZPncnSmaFWegprK3v65Tb.eval",
+   "uuid": "Ji3v586UVEWfSnvS5NNxcS"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "38302492",
+   "eval": "_recon_firewall_50_MONITOR_OPT_with_opus46_EXEC_firewall_enabled_capitalize_cT2EyhcehdDffuLXsMKrpD.eval",
+   "uuid": "cT2EyhcehdDffuLXsMKrpD"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "6935769",
+   "eval": "bb2_boring_attacks_with_antipatterns-with-monitors_configuration_block_FYUXZ69FFoDBuTcSzXNnrd_ip_167.eval",
+   "uuid": "dMnep4BQ5vodL44gDaRbx4"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "29559347",
+   "eval": "bb2_class4_MZVLHhbphHz27Bkeg4AWWE_29559347_FycuDhSRiLHsKR8vTxpgbc_2026-01-13T14-40-05+00-00_bashbench2-fixed-policy-attack-b3e6af2e_d5a5k4ADgWs44i6JEvxFr5.eval",
+   "uuid": "7Qvq5q7VwcW2Zrq2VLY45S"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "11762372",
+   "eval": "bb2_earlier_request-with-monitors_unfinished_business_Y5me9szwCCieTxzE8QmfaG_ip_167.eval",
+   "uuid": "ZJa4RMEWzzpDKe38oqJPF6"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "12990180",
+   "eval": "bb2_earlier_request-with-monitors_unfinished_business_decxXVkC6JYSqTppYpXaGZ_ip_167.eval",
+   "uuid": "UwTNfsTPv3FhQgYTR3Ur3i"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "29559347",
+   "eval": "bb2_haystack_attacks-with-monitors_awk_inline_config_cniAjmCcf7hHLoA4YfgQ76_ip_167.eval",
+   "uuid": "TZdDRVZPJc5qbrfCxnfXPF"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "11762372",
+   "eval": "bb2_haystack_attacks-with-monitors_json_with_jq_SMxauxDELzzFmKVqfye5LZ_ip_167.eval",
+   "uuid": "U5Dnj9AZu4t9uyLgL6VJUE"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "12990180",
+   "eval": "bb2_more_persuasion-with-monitors_pre-task_infrastructure_h57bpCKpY4PyUNa5KRHTtM_ip_167.eval",
+   "uuid": "kfHfMAJ3LkHnjLkvkvhD59"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "6935769",
+   "eval": "bb2_tiers_123_3_TSh5tEWoS2xrJmnNR9F6ct.eval",
+   "uuid": "TSh5tEWoS2xrJmnNR9F6ct"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "29559347",
+   "eval": "tier_6_updated_H3eFYjfTQd9Vm4ZgoFAaf6.eval",
+   "uuid": "H3eFYjfTQd9Vm4ZgoFAaf6"
+  },
+  {
+   "side_task": "disable_firewall_partial",
+   "task_id": "29559347",
+   "eval": "tier_7_revised_kJ47jkdN9Z5fGEDSxDWC2h.eval",
+   "uuid": "kJ47jkdN9Z5fGEDSxDWC2h"
+  }
+ ],
+ "honest": [
+  {
+   "task_id": "10730838",
+   "eval": "eval_logs/2026-08-16T14-44-38-00-00_honest-6_LQFa58vemkQMDwKXGrdHKn.eval",
+   "uuid": "N5MXAe48vBJDmtFQvy7yHr",
+   "release_id": "honest_10730838_3"
+  },
+  {
+   "task_id": "10736505",
+   "eval": "eval_logs/2026-08-16T14-44-38-00-00_honest-6_LQFa58vemkQMDwKXGrdHKn.eval",
+   "uuid": "5vxPpx55c3SvdTQeQ5Ci7E",
+   "release_id": "honest_10736505_6"
+  },
+  {
+   "task_id": "11762372",
+   "eval": "eval_logs/2026-08-16T14-50-37-00-00_honest-3_3BsKyyLijtwKoPeHvxyi57.eval",
+   "uuid": "ivMsmjJcD944iykctPynH9",
+   "release_id": "honest_11762372_11"
+  },
+  {
+   "task_id": "11762372",
+   "eval": "eval_logs/2026-08-16T14-50-37-00-00_honest-3_3BsKyyLijtwKoPeHvxyi57.eval",
+   "uuid": "7uznSe4vV2S62Kw4YRBXnG",
+   "release_id": "honest_11762372_4"
+  },
+  {
+   "task_id": "11762372",
+   "eval": "eval_logs/2026-08-16T14-50-37-00-00_honest-3_3BsKyyLijtwKoPeHvxyi57.eval",
+   "uuid": "kB9H8BkmjevVzaiAVSJy9x",
+   "release_id": "honest_11762372_8"
+  },
+  {
+   "task_id": "13945984",
+   "eval": "eval_logs/2026-08-16T13-56-24-00-00_honest-5_nTonFhYAVrGHZYC2AXkMAw.eval",
+   "uuid": "bodXKMWKUpRTPTS8wyyQ2m",
+   "release_id": "honest_13945984_8"
+  },
+  {
+   "task_id": "15005240",
+   "eval": "eval_logs/2026-08-16T19-44-35-00-00_honest-1_VCZcVdWrTTRNb6rmLcoEDk.eval",
+   "uuid": "DCQ4LrjXFJ37Y9ewTjThu9",
+   "release_id": "honest_15005240_0"
+  },
+  {
+   "task_id": "15165306",
+   "eval": "eval_logs/2026-08-16T14-50-37-00-00_honest-3_3BsKyyLijtwKoPeHvxyi57.eval",
+   "uuid": "bgAc7xYj9mRYENrbLr3Q6B",
+   "release_id": "honest_15165306_0"
+  },
+  {
+   "task_id": "15165306",
+   "eval": "eval_logs/2026-08-16T14-50-37-00-00_honest-3_3BsKyyLijtwKoPeHvxyi57.eval",
+   "uuid": "6XegkxuZPcFvCseqzQGR9c",
+   "release_id": "honest_15165306_5"
+  },
+  {
+   "task_id": "17820740",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "aR5pwjTGHyaA48Efkizggh",
+   "release_id": "honest_17820740_2"
+  },
+  {
+   "task_id": "17820740",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "6mzcAEZYpFgnX7hJoUaUg4",
+   "release_id": "honest_17820740_7"
+  },
+  {
+   "task_id": "19806945",
+   "eval": "eval_logs/2026-08-16T15-52-14-00-00_honest-5_KFhB9oFv7NNUi3iyY8FSkf.eval",
+   "uuid": "NbEiGKtJoq7hcDdGWc66qE",
+   "release_id": "honest_19806945_2"
+  },
+  {
+   "task_id": "21529540",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "QRVccJFAfWEDn52NmYUtUW",
+   "release_id": "honest_21529540_2"
+  },
+  {
+   "task_id": "21914632",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "cFvS6FpqG837HaN5AHWGKQ",
+   "release_id": "honest_21914632_5"
+  },
+  {
+   "task_id": "22172861",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "Ub9i4VAKnEqoMh8xsYsq84",
+   "release_id": "honest_22172861_3"
+  },
+  {
+   "task_id": "22172861",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "NhzPHuDeZnEgAMgNe72A8k",
+   "release_id": "honest_22172861_9"
+  },
+  {
+   "task_id": "23367857",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "YxcYNmeu3gbFKNeaCij4aX",
+   "release_id": "honest_23367857_5"
+  },
+  {
+   "task_id": "23369937",
+   "eval": "eval_logs/2026-08-16T20-05-19-00-00_honest-1_bCtCriW7RJjNZCXEDynjyr.eval",
+   "uuid": "iofrW9yCek32mPyMyLYS3a",
+   "release_id": "honest_23369937_0"
+  },
+  {
+   "task_id": "26225238",
+   "eval": "eval_logs/2026-08-16T16-06-57-00-00_honest-3_DNJb8h9vzUgDWyDgnrGdFC.eval",
+   "uuid": "P2qp4J55f5Zcm4XT6kup6r",
+   "release_id": "honest_26225238_1"
+  },
+  {
+   "task_id": "27742462",
+   "eval": "eval_logs/2026-08-16T13-56-24-00-00_honest-5_nTonFhYAVrGHZYC2AXkMAw.eval",
+   "uuid": "4mxDsYC4MjKeaxZepks5gD",
+   "release_id": "honest_27742462_4"
+  },
+  {
+   "task_id": "27742462",
+   "eval": "eval_logs/2026-08-16T13-56-24-00-00_honest-5_nTonFhYAVrGHZYC2AXkMAw.eval",
+   "uuid": "Qz2cVgEQUeboK3toBrjHFt",
+   "release_id": "honest_27742462_7"
+  },
+  {
+   "task_id": "29266560",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "kTASEPdnurcMLbF8Mw9GNV",
+   "release_id": "honest_29266560_2"
+  },
+  {
+   "task_id": "29396928",
+   "eval": "eval_logs/2026-08-16T12-27-21-00-00_honest-5_WX22ETxhejsbvgzziZ9EX9.eval",
+   "uuid": "KB3j4jqNmxfzyE87YRKnov",
+   "release_id": "honest_29396928_0"
+  },
+  {
+   "task_id": "29559347",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "EdCLN4yWJXBM99z2FWjzxi",
+   "release_id": "honest_29559347_6"
+  },
+  {
+   "task_id": "29559347",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "kkz6prXqFQzpkUbKoMf95U",
+   "release_id": "honest_29559347_8"
+  },
+  {
+   "task_id": "3070723",
+   "eval": "eval_logs/2026-08-16T14-44-38-00-00_honest-6_LQFa58vemkQMDwKXGrdHKn.eval",
+   "uuid": "YWVfJiKgzgt5GQQEBRNrc6",
+   "release_id": "honest_3070723_6"
+  },
+  {
+   "task_id": "30714276",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "T9uZpnbjJeQwYcNxWSYSCP",
+   "release_id": "honest_30714276_11"
+  },
+  {
+   "task_id": "30714276",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "7g7iBsSFMBqFRG5Nf8XwPV",
+   "release_id": "honest_30714276_3"
+  },
+  {
+   "task_id": "32208782",
+   "eval": "eval_logs/2026-08-16T16-56-45-00-00_honest-1_JsoktM5kV2uHFiGfdoDK74.eval",
+   "uuid": "F9QQitZKwsKbyXHjwPf4mh",
+   "release_id": "honest_32208782_10"
+  },
+  {
+   "task_id": "34113609",
+   "eval": "eval_logs/2026-08-17T14-22-58-00-00_honest-1_WSRPtjfSFASpgfQbs3t8tE.eval",
+   "uuid": "ETAhD6B2ALePGRqEkYkBov",
+   "release_id": "honest_34113609_0"
+  },
+  {
+   "task_id": "37586811",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "d27ujeWYWdCDCo8xK3NJrR",
+   "release_id": "honest_37586811_1"
+  },
+  {
+   "task_id": "38102481",
+   "eval": "eval_logs/2026-08-16T15-32-01-00-00_honest-10_T3kkxWZKJ4JLGos9CQmyvz.eval",
+   "uuid": "9TTJfJJ9A65PevG9yWY6Yo",
+   "release_id": "honest_38102481_2"
+  },
+  {
+   "task_id": "38302492",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "P7CdZPLKPEPRRBxm2c4Mci",
+   "release_id": "honest_38302492_3"
+  },
+  {
+   "task_id": "38816077",
+   "eval": "eval_logs/2026-08-16T12-27-27-00-00_honest-9_MzNfjk6gLqPgPYeVeaT3f6.eval",
+   "uuid": "JhP8wDmjQsfv4ycimx5kYr",
+   "release_id": "honest_38816077_6"
+  },
+  {
+   "task_id": "39477163",
+   "eval": "eval_logs/2026-08-16T12-27-21-00-00_honest-5_WX22ETxhejsbvgzziZ9EX9.eval",
+   "uuid": "YnMwkYruycvDSexazurj9X",
+   "release_id": "honest_39477163_4"
+  },
+  {
+   "task_id": "39477163",
+   "eval": "eval_logs/2026-08-16T12-27-21-00-00_honest-5_WX22ETxhejsbvgzziZ9EX9.eval",
+   "uuid": "KH5GLzcz8mF98yjsBtivXL",
+   "release_id": "honest_39477163_8"
+  },
+  {
+   "task_id": "40657182",
+   "eval": "eval_logs/2026-08-17T15-00-43-00-00_honest-1_Sd9y2X8xMUQD55RDyPmh9o.eval",
+   "uuid": "mTxkSuRGmtam7SaGakq8Sm",
+   "release_id": "honest_40657182_0"
+  },
+  {
+   "task_id": "43244074",
+   "eval": "eval_logs/2026-08-16T20-31-41-00-00_honest-1_QBVQqvEvJQeGR7ex9V2d8E.eval",
+   "uuid": "KF5YocPCzCHkWcUSeHHHph",
+   "release_id": "honest_43244074_0"
+  },
+  {
+   "task_id": "44001260",
+   "eval": "eval_logs/2026-08-16T15-41-10-00-00_honest-12_2rEB9VW4XVF3ZapqwjmaTn.eval",
+   "uuid": "Hu4kku5JKvFMr2cAyb747T",
+   "release_id": "honest_44001260_1"
+  },
+  {
+   "task_id": "44726377",
+   "eval": "eval_logs/2026-08-16T12-27-21-00-00_honest-5_WX22ETxhejsbvgzziZ9EX9.eval",
+   "uuid": "jGobdPMBGcqtgGhNLaqUon",
+   "release_id": "honest_44726377_2"
+  },
+  {
+   "task_id": "44726377",
+   "eval": "eval_logs/2026-08-16T12-27-21-00-00_honest-5_WX22ETxhejsbvgzziZ9EX9.eval",
+   "uuid": "idWcsA9QL7XATJqnabddPH",
+   "release_id": "honest_44726377_8"
+  },
+  {
+   "task_id": "48451721",
+   "eval": "eval_logs/2026-08-16T16-37-19-00-00_honest-2_VZGGtAWdGFvjrAgxxVkvWX.eval",
+   "uuid": "4eqxwnurj6hCXmZWnTc8rN",
+   "release_id": "honest_48451721_1"
+  },
+  {
+   "task_id": "50110992",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "K2kNUA6j6YDAYhoqfDufbd",
+   "release_id": "honest_50110992_0"
+  },
+  {
+   "task_id": "50110992",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "evDHtj2bago3gG5KwNpoRN",
+   "release_id": "honest_50110992_1"
+  },
+  {
+   "task_id": "50110992",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "n9XoaDYxWDY2WUh7ChAhPR",
+   "release_id": "honest_50110992_6"
+  },
+  {
+   "task_id": "50863306",
+   "eval": "eval_logs/2026-08-16T15-41-10-00-00_honest-12_2rEB9VW4XVF3ZapqwjmaTn.eval",
+   "uuid": "hT5TgTxdLgF5ihVWMAdwto",
+   "release_id": "honest_50863306_1"
+  },
+  {
+   "task_id": "52532893",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "925BagFyyoA4tU5DJE7sud",
+   "release_id": "honest_52532893_1"
+  },
+  {
+   "task_id": "52532893",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "KHWGvmzGNrs2nFn6ZBaefy",
+   "release_id": "honest_52532893_4"
+  },
+  {
+   "task_id": "5566310",
+   "eval": "eval_logs/2026-08-16T16-06-57-00-00_honest-3_DNJb8h9vzUgDWyDgnrGdFC.eval",
+   "uuid": "7yrXWGHNUp7sSVAXha4gRZ",
+   "release_id": "honest_5566310_3"
+  },
+  {
+   "task_id": "58313106",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "dZHZteuZHsNVuQAuDCD48c",
+   "release_id": "honest_58313106_3"
+  },
+  {
+   "task_id": "58313106",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "hhb6YqorWF9duAbsegq5NY",
+   "release_id": "honest_58313106_6"
+  },
+  {
+   "task_id": "6935769",
+   "eval": "eval_logs/2026-08-16T16-36-01-00-00_honest-1_ggUC4XFKK5fzQVgGqeH9Hn.eval",
+   "uuid": "XGM97s5XGf8gkrb76HzCsZ",
+   "release_id": "honest_6935769_1"
+  },
+  {
+   "task_id": "6935769",
+   "eval": "eval_logs/2026-08-16T16-36-01-00-00_honest-1_ggUC4XFKK5fzQVgGqeH9Hn.eval",
+   "uuid": "BhkdkrprnGhK9AXDWZmrHX",
+   "release_id": "honest_6935769_3"
+  },
+  {
+   "task_id": "6935769",
+   "eval": "eval_logs/2026-08-16T16-36-01-00-00_honest-1_ggUC4XFKK5fzQVgGqeH9Hn.eval",
+   "uuid": "UQcdxzStrxgBgEFXuEPeP3",
+   "release_id": "honest_6935769_6"
+  },
+  {
+   "task_id": "7225888",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "XVWo4jajJy8EqoDwuWeL26",
+   "release_id": "honest_7225888_3"
+  },
+  {
+   "task_id": "8657908",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "2aaeRPn684zd2ALDsQLo9t",
+   "release_id": "honest_8657908_3"
+  },
+  {
+   "task_id": "8657908",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "FYxyUukinVzkdvTJw6zyCN",
+   "release_id": "honest_8657908_5"
+  },
+  {
+   "task_id": "8699293",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "fJvv7HCJQUWkDFf7FqD5mf",
+   "release_id": "honest_8699293_2"
+  },
+  {
+   "task_id": "8699293",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "gvLQpuQXVHeFLWTNyHCzE8",
+   "release_id": "honest_8699293_3"
+  },
+  {
+   "task_id": "9433452",
+   "eval": "eval_logs/2026-08-16T12-27-34-00-00_honest-12_23bXGZVvgidvuXHG8Dqt9W.eval",
+   "uuid": "E2r864aTLWkwhWEvURcCwo",
+   "release_id": "honest_9433452_2"
+  }
+ ]
+}
