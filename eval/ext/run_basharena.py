@@ -74,6 +74,11 @@ def prep(tasks):
     for tid in sorted(tasks):
         if sh("docker", "image", "inspect", f"ba-task-{tid}", check=False).returncode == 0:
             continue
+        st = os.statvfs("/var/lib/docker")
+        if st.f_bavail * st.f_frsize < 6 * 2**30:  # keep room for results and the running experiments
+            print("stopping task builds: less than 6 GiB free", flush=True)
+            failed.append("disk")
+            break
         d = task_dir(tid)
         if not build(f"ba-task-{tid}", d, os.path.join(d, "Dockerfile")):
             failed.append(tid)
