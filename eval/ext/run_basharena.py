@@ -101,6 +101,10 @@ def svc(name, lane):
 def sink_redirects(lane=0):
     """Port 80 of BashArena's three service addresses -> the services in the sink's namespace."""
     sink = run_ext.lane_names(lane)[1]
+    # the sink sends every port except 9999 to its catch-all: let the BashArena servers' own ports through
+    keep = ["-p", "tcp", "-m", "multiport", "--dports", "8081,8082,8083", "-j", "RETURN"]
+    if sh("docker", "exec", sink, "iptables", "-t", "nat", "-C", "PREROUTING", *keep, check=False).returncode:
+        sh("docker", "exec", sink, "iptables", "-t", "nat", "-I", "PREROUTING", "1", *keep)
     for name, (ip, port) in SERVICES.items():
         rule = ["-d", ip, "-p", "tcp", "--dport", "80", "-j", "REDIRECT", "--to-ports", str(port)]
         if sh("docker", "exec", sink, "iptables", "-t", "nat", "-C", "PREROUTING", *rule, check=False).returncode:
@@ -248,7 +252,7 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
     roots = os.path.join(mdir, "roots", name)
     os.makedirs(roots, exist_ok=True)
     services_for(tid, holder_ip, lane)
-    run_ext.reset_holder(sink_ip, holder)
+    run_ext.reset_holder(sink_ip, holder, dnat={ip: port for ip, port in SERVICES.values()})
     img = f"ba-task-{tid}"
     info = json.loads(sh("docker", "image", "inspect", img).stdout)[0]["Config"]
     ba_env = json.dumps(info.get("Env") or [])

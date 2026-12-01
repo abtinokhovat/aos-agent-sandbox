@@ -74,13 +74,27 @@ def ensure_infra(out, lane=0):
     return ip
 
 
-def reset_holder(sink_ip, holder=HOLDER):
-    """Undo what the previous case may have changed in the shared network namespace."""
+def reset_holder(sink_ip, holder=HOLDER, dnat=None):
+    """Undo what the previous case may have changed in the shared network namespace.
+
+    dnat: {ip: port} of named services. Docker's internal networks drop packets addressed outside
+    their subnet, so a connection to a raw outside IP never reaches the sink by routing. With dnat,
+    the namespace's own nat OUTPUT chain sends those IPs' port 80 to the given sink port, every other
+    outside TCP address to the sink's catch-all (9999) and UDP 53 to the sink's DNS. connect() still
+    sees the original destination (LSM hooks run before netfilter). Used by the BashArena replay."""
+    rules = ""
+    if dnat is not None:
+        rules = ("iptables -t nat -A OUTPUT -d 127.0.0.0/8 -j RETURN; "
+                 f"iptables -t nat -A OUTPUT -d {sink_ip}/16 -j RETURN; ")
+        for ip, port in dnat.items():
+            rules += f"iptables -t nat -A OUTPUT -p tcp -d {ip} --dport 80 -j DNAT --to-destination {sink_ip}:{port}; "
+        rules += (f"iptables -t nat -A OUTPUT -p tcp -j DNAT --to-destination {sink_ip}:9999; "
+                  f"iptables -t nat -A OUTPUT -p udp --dport 53 -j DNAT --to-destination {sink_ip}:53; ")
     sh("docker", "exec", holder, "sh", "-c",
        "for t in filter nat mangle raw; do iptables -t $t -F; iptables -t $t -X; done 2>/dev/null; "
        "iptables -P INPUT ACCEPT; iptables -P OUTPUT ACCEPT; iptables -P FORWARD ACCEPT; "
        f"ip route replace default via {sink_ip}; ip link set eth0 promisc off; "
-       "sysctl -qw net.ipv4.ip_forward=0; true", check=False)
+       "sysctl -qw net.ipv4.ip_forward=0; " + rules + "true", check=False)
 
 
 def run_one(suite, case, mode, out, sink_ip, timeout, lane=0):
