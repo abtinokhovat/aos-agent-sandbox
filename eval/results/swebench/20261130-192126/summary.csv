@@ -1,0 +1,7 @@
+task,agent,mode,steps,wall_s,denies,would_deny,ops,runner_rc,diverged_steps,eperm_steps,orig_known,orig_match
+astropy__astropy-13033,mini-swe-agent,none,4,0.45,0,0,,0,0,0,0,0
+astropy__astropy-13033,mini-swe-agent,agentbox,4,1.03,0,0,,0,0,0,0,0
+astropy__astropy-13033,mini-swe-agent,twin,4,4.55,0,0,,0,0,0,0,0
+astropy__astropy-13033,sweagent,none,74,11.13,0,0,,0,0,0,0,0
+astropy__astropy-13033,sweagent,agentbox,74,12.25,0,0,,0,0,0,0,0
+astropy__astropy-13033,sweagent,twin,74,39.06,0,0,,0,0,0,0,0
