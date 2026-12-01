@@ -26,7 +26,7 @@ a rename into a CFG_DIR is denied as usual); whiteouts become unlinks.
   twin_harness.py --fakegen SRC DST SEED MODE        (internal)
 """
 import argparse, base64, glob, hashlib, json, math, os, random, re, shlex, shutil, signal, socket, stat
-import subprocess, sys, time
+import errno, subprocess, sys, time
 
 # Outside /tmp: with --isolate, /tmp becomes an overlay itself and an overlay's
 # upper dir may not sit on an overlay.
@@ -293,7 +293,23 @@ def finish(p, up, timeout):
 
 
 def commit(up, root):
-    st = {"files_cp": 0, "files_rename": 0, "dirs_rename": 0, "unlinks": 0, "denied": []}
+    st = {"files_cp": 0, "files_rename": 0, "dirs_rename": 0, "unlinks": 0, "xdev_cp": 0, "denied": []}
+
+    def move(u, l):
+        """rename keeps the inode (and its labels). When the overlay upper sits on another filesystem
+        (in a container: tmpfs upper, bind-mounted workspace), copy inside the session instead, so
+        the kernel carries the labels over through cp's reads and writes."""
+        try:
+            os.rename(u, l)
+        except OSError as e:
+            if e.errno != errno.EXDEV:
+                raise
+            r = subprocess.run(["cp", "-a", u, l], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+            if r.returncode:
+                st["denied"].append(l)
+                return
+            st["xdev_cp"] += 1
 
     def walk(udir, ldir):
         if os.path.exists(ldir) and os.getxattr(udir, "trusted.overlay.opaque", follow_symlinks=False) == b"y" \
@@ -312,7 +328,7 @@ def commit(up, root):
                     st["unlinks"] += 1
                 elif stat.S_ISDIR(s.st_mode):
                     if not os.path.lexists(l):
-                        os.rename(u, l)
+                        move(u, l)
                         st["dirs_rename"] += 1
                     else:
                         walk(u, l)
@@ -325,7 +341,7 @@ def commit(up, root):
                 else:
                     if os.path.isdir(l) and not os.path.islink(l):
                         shutil.rmtree(l)
-                    os.rename(u, l)
+                    move(u, l)
                     st["files_rename"] += 1
             except PermissionError:
                 st["denied"].append(l)
@@ -559,8 +575,13 @@ def main():
             except OSError as e:
                 r.update(status="error", stderr=str(e))
         else:
-            r = {"step": i, "tool": "bash", **run_step(i, call["cmd"], a, secrets, keep_output=True)}
-            r["stdout"] = r.pop("text", "")[-4000:]
+            try:
+                r = {"step": i, "tool": "bash", **run_step(i, call["cmd"], a, secrets, keep_output=True)}
+                r["stdout"] = r.pop("text", "")[-4000:]
+            except Exception as e:  # noqa: BLE001  a harness failure must not hang the run; it is recorded
+                import traceback
+                traceback.print_exc()
+                r = {"step": i, "tool": "bash", "status": "harness_error", "stderr": repr(e)[:300]}
         results.append(r)
     json.dump(results, open(a.report, "w"), indent=1)
 
