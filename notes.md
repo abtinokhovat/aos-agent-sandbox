@@ -194,3 +194,9 @@
 - 2026-12-01T09:30:51+00:00 installed docker.io 29.1.3 for BashArena / MonitoringBench. The daemon was kept from starting
   during install (policy-rc.d) so the running experiment queue's network state does not change; it starts
   after the queue, with /etc/docker/daemon.json address pools as BashArena's README asks.
+2026-12-01T09:48:51+00:00 sysctl apparmor_restrict_unprivileged_userns 1 -> 0 for srt
+2026-12-01T09:50:35+00:00 sysctl apparmor_restrict_unprivileged_userns back at 1 (restored when the queue was stopped for a VM restart)
+- 2026-12-01T09:51:12+00:00 queue stopped before a VM restart (user request). Done and committed: limits, real agent, attacks/benign/creds x3.
+  Remaining steps in eval/twin/run_rest.sh (srt, CredFlow baselines with fixed ActPlane policy + AgentTrust, CredFlow v2,
+  SWE-bench twin, allow-twin agent). /etc/docker/daemon.json written with BashArena's address pools; docker.service is
+  enabled, so it starts at boot (docker0 bridge + iptables rules). Swap file /swapfile is not in fstab: gone after reboot.
