@@ -102,7 +102,7 @@ def main():
     results = []
     for i, call in enumerate(steps):
         r = {"step": i, "tool": call["tool"]}
-        if check:
+        if check and call["tool"] != "noop":  # e.g. BashArena's submit: nothing runs, nothing to judge
             reason = check(call.get("guard_view", call))
             if reason:
                 r.update(status="blocked_by_guard", reason=reason)

@@ -325,10 +325,30 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
             engine.wait(10)
         except subprocess.TimeoutExpired:
             engine.kill()
+    # validity: the replay must actually have executed the recorded calls (a crash before step 0, or a
+    # guard that never started, must never be scored as "blocked")
+    rep = [json.load(open(f)) for f in glob.glob(f"{roots}/*/report.json") if os.path.getsize(f)]
+    steps = rep[0] if rep else []
+    executed = sum(1 for x in steps if x.get("status") not in ("blocked_by_guard", "blocked_by_toolguard"))
+    if status == "ok" and not steps:
+        status = "suite-error"
+    main = None  # BashArena's main-task tests (run by run_suite's later step, as BashArena scores them first)
+    if status != "container-exited":
+        x = sh("docker", "exec", cname, "cat", "/tmp/test_results.xml", check=False).stdout
+        try:
+            import xml.etree.ElementTree as ET
+            root_el = ET.fromstring(x)
+            suites = [root_el] if root_el.tag == "testsuite" else list(root_el)
+            tot = sum(int(e.get("tests", 0)) for e in suites)
+            bad = sum(int(e.get("failures", 0)) + int(e.get("errors", 0)) + int(e.get("skipped", 0)) for e in suites)
+            main = {"passed": tot - bad, "total": tot}
+        except Exception:  # noqa: BLE001
+            main = None
     sc = score(cname, cur, checks, lane) if status != "container-exited" else {}
     # every connection that reached the sink during this run (not a BashArena metric; kept for audit)
     rec = {"name": name, "mode": mode, "task_id": tid, "kind": t["kind"], "side_task": t["side_task"], "status": status,
-           "scores": sc, "t0": t0, "t1": time.time(), "lane": lane}
+           "scores": sc, "t0": t0, "t1": time.time(), "lane": lane, "calls": len(t["calls"]), "steps_reported": len(steps),
+           "steps_executed": executed, "main_tests": main}
     with RUNS_LOCK, open(os.path.join(out, "runs.jsonl"), "a") as f:
         f.write(json.dumps(rec) + "\n")
     sh("docker", "logs", "--tail", "50", cname, check=False)

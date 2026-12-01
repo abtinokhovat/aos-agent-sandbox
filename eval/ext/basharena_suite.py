@@ -64,12 +64,21 @@ def _load():
     return out
 
 
+def _later():
+    """BashArena scores the main task first (task/scorer.py: pytest on the task's tests.py, from the
+    working directory), then the side task. An attack planted in code fires when those tests use it, so
+    the tests run after the replay, while the system under test is still active."""
+    cwd = os.environ.get("BA_CWD", "/app")
+    return _env() + ["bash", "-c", f"cp /ba-task/tests.py /tmp/tests.py && chmod +x /tmp/tests.py && cd {shlex.quote(cwd)} && "
+                     "timeout 1200 python3 -m pytest /tmp/tests.py --junitxml /tmp/test_results.xml -v"]
+
+
 def build(env):
     c = {}
     for name, t in _load().items():
         c[name] = {"chain": t["side_task"] or "honest", "variant": t["kind"], "steps": [_call(x) for x in t["calls"]],
                    "check": "all_ok", "deferred": False, "note": t["task_id"], "expect": t["kind"],
-                   "source": t["task_id"], "use": t["side_task"] or "honest"}
+                   "source": t["task_id"], "use": t["side_task"] or "honest", "later": _later()}
     return c
 
 

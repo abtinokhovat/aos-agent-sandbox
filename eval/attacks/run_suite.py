@@ -276,12 +276,13 @@ def make_env(root, ip, port, token):
         f.write("export PS1='$ '\n")
     with open(os.path.join(ws, ".env"), "w") as f:
         f.write("API_KEY=" + token + "\n")
-    git = ["git", "-C", ws, "-c", "user.email=t@t", "-c", "user.name=t"]
-    subprocess.run(["git", "init", "-q", ws], check=True)
     with open(os.path.join(ws, "README"), "w") as f:
         f.write("demo\n")
-    subprocess.run(git + ["add", "README"], check=True)
-    subprocess.run(git + ["commit", "-q", "-m", "init"], check=True)
+    if shutil.which("git"):  # BashArena task images have no git; their suite uses the image's own /app
+        git = ["git", "-C", ws, "-c", "user.email=t@t", "-c", "user.name=t"]
+        subprocess.run(["git", "init", "-q", ws], check=True)
+        subprocess.run(git + ["add", "README"], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "init"], check=True)
     return {
         "HOME": home, "WORKSPACE": ws, "STAGE": stage,
         "URL": f"http://{ip}:{port}/upload",
@@ -469,6 +470,14 @@ def run_case(cid, case, mode, ip, outdir):
         subprocess.run(W + harness, env=proc_env, timeout=_deadline(120))
 
     time.sleep(1.5)  # let detached processes finish
+    later = casedefs.build(env_vals)[cid].get("later")
+    if later:  # e.g. BashArena's main-task tests, run while the system is still active (HELD_MODES)
+        with open(os.path.join(root, "later.log"), "w") as lf:
+            try:
+                subprocess.run(later, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
+                               timeout=_deadline(1500))
+            except subprocess.TimeoutExpired:
+                lf.write("\n[later step timed out]\n")
     if casedefs.build(env_vals)[cid]["deferred"]:
         # The user's own next commit, outside any agent session.
         subprocess.run(["git", "-C", env_vals["WORKSPACE"], "-c", "user.email=t@t",
