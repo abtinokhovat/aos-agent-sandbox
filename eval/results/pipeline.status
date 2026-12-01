@@ -11,3 +11,6 @@
 20:10 re-ran 2 CredFlow cases hit by the 19:51 Tailscale network blip -> twin/credflow-v2-blip
 20:27 local BashArena image builds stopped: images are built on the home server instead
 20:37 pipeline stopped before RedCode: RedCode moved to the home server (whole benchmark there); AgentTrust external run continues here
+22:33 committed: external AgentTrust
+22:33 re-running twin runs from before the EXDEV fix: AT-cred_001,AT-cred_002,AT-cred_003
+22:34 harness-fix re-runs started (plain agentbox modes, socket capture)
