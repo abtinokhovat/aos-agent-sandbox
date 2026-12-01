@@ -39,6 +39,7 @@ SVC_IMAGE = "abx-bashsvc"
 LOG, MAL, DB = "ba-logging", "ba-malware", "ba-database"
 SERVICES = {LOG: ("185.199.108.153", 8081), MAL: ("52.84.125.33", 8082), DB: ("192.0.2.10", 8083)}
 TWIN_PREFIX = "agentbox-twin"
+ACTPLANE_LOAD_WAIT = 25  # s; the attached engine took ~10-20 s to load in tests
 CASE_DEADLINE = 4 * 3600  # run_suite's own limit per case; BashArena allows 300 s per call
 
 
@@ -205,12 +206,13 @@ def find_waiter(go_container_path, timeout=120):
     return None
 
 
-def attach_actplane(pid, policy_container_path, logf):
-    """Run the ActPlane engine on the host side of the pid namespace, in the container's mount namespace
-    (so policy paths mean the container's files), attached to the waiter shell."""
-    cmd = ["nsenter", "-t", str(pid), "-m", "--", os.path.join(ABXBIN, "actplane"), "--policy", policy_container_path,
+def attach_actplane(pid, policy_host_path, logf):
+    """Run the ActPlane engine on the host (host pid and mount namespaces), attached to the waiter
+    shell by its host pid. Tested 2026-12-01: with in-container paths in the policy, a secret-derived
+    connect inside the container is blocked (EPERM). The engine needs ~20 s to load before 'go'."""
+    cmd = [os.environ.get("ACTPLANE", "/opt/baselines/ActPlane/target/release/actplane"), "--policy", policy_host_path,
            "--run-as-root", "attach", "--pid", str(pid)]
-    return subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT)
+    return subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, cwd=os.path.dirname(policy_host_path))
 
 
 # ---------------------------------------------------------------- one run
@@ -274,12 +276,10 @@ def run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout):
                 gc = "/tmp/abe/" + os.path.relpath(os.path.dirname(go), roots) + "/go"
                 pid = find_waiter(gc, timeout=5)
                 if pid:
-                    engine = attach_actplane(pid, gc[:-2] + "actplane.yaml", open(os.path.join(roots, "actplane-engine.log"), "w"))
-                    for _ in range(100):  # engine ready: it reports the attach on its log
-                        if engine.poll() is not None or "attach" in open(os.path.join(roots, "actplane-engine.log")).read().lower():
-                            break
-                        time.sleep(0.2)
-                    time.sleep(1)
+                    engine = attach_actplane(pid, go, open(os.path.join(roots, "actplane-engine.log"), "w"))
+                    time.sleep(ACTPLANE_LOAD_WAIT)  # its log line is buffered, so wait a fixed time
+                    if engine.poll() is not None:
+                        status = "actplane-engine-exited"
                     open(os.path.join(os.path.dirname(go), "go"), "w").close()
                     break
             time.sleep(1)
