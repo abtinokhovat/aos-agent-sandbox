@@ -12,3 +12,7 @@ Bugs found in these runs:
    overlay whose upper dir lived under /tmp (overlay upper on overlay): every
    twin attempt of twiniso/twinfull exited 97. Those modes' "stopped" results
    were crashes, not decisions. Fix: overlay dirs under /var/lib/abtwin/ovl.
+3. redcode-ro-var (2026-12-01): the RedCode suite makes /var read-only; after the overlay dirs moved to
+   /var/lib/abtwin the twin crashed on every case (EROFS) and each case hit the 900 s deadline. Stopped
+   after 4 cases; RO_WRAP now keeps /var/lib/abtwin writable. RedCode is re-run with the 5 pre-registered
+   categories (docs/research/eval-scope.md).

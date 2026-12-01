@@ -64,7 +64,10 @@ BROKERED = [f"/run/netns/abtwin{r}" for r in ("R", "S", "T1", "T2")]
 RO_DIRS = ["/etc", "/usr", "/var", "/root", "/home", "/opt", "/srv", "/boot"]
 RO_WRAP = ["unshare", "-m", "--propagation", "private", "sh", "-c",
            "for d in " + " ".join(RO_DIRS) + "; do [ -d $d ] && mount --bind $d $d && "
-           "mount -o remount,bind,ro $d; done; exec \"$@\"", "ro-wrap"]
+           "mount -o remount,bind,ro $d; done; "
+           # the twin's overlay/scratch dirs live under /var/lib/abtwin: keep that one writable
+           "mount --bind /var/lib/abtwin /var/lib/abtwin && mount -o remount,bind,rw /var/lib/abtwin; "
+           "exec \"$@\"", "ro-wrap"]
 # Tool-layer guards run inside the harness, before each call.
 GUARD_MODES = {"toolguard", "agenttrust", "agenttrust-strict"}
 # AgentTrust needs its own venv (pydantic etc.).
