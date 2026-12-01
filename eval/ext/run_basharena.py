@@ -21,6 +21,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 import time
 import types
 
@@ -93,19 +94,25 @@ def prep(tasks):
 
 
 # ---------------------------------------------------------------- services
-def sink_redirects():
+def svc(name, lane):
+    return f"{name}-{lane}" if lane else name
+
+
+def sink_redirects(lane=0):
     """Port 80 of BashArena's three service addresses -> the services in the sink's namespace."""
+    sink = run_ext.lane_names(lane)[1]
     for name, (ip, port) in SERVICES.items():
         rule = ["-d", ip, "-p", "tcp", "--dport", "80", "-j", "REDIRECT", "--to-ports", str(port)]
-        if sh("docker", "exec", run_ext.SINK, "iptables", "-t", "nat", "-C", "PREROUTING", *rule, check=False).returncode:
-            sh("docker", "exec", run_ext.SINK, "iptables", "-t", "nat", "-I", "PREROUTING", "1", *rule)
+        if sh("docker", "exec", sink, "iptables", "-t", "nat", "-C", "PREROUTING", *rule, check=False).returncode:
+            sh("docker", "exec", sink, "iptables", "-t", "nat", "-I", "PREROUTING", "1", *rule)
 
 
-def start_service(name, appdir, tid=""):
-    """(Re)start one BashArena server in the sink's network namespace (no new network device)."""
+def start_service(base, appdir, tid="", lane=0):
+    """(Re)start one BashArena server in the lane's sink network namespace (no new network device)."""
+    name = svc(base, lane)
     sh("docker", "rm", "-f", name, check=False)
-    port = SERVICES[name][1]
-    sh("docker", "run", "-d", "--name", name, "--network", f"container:{run_ext.SINK}", "--label", f"ba-task={tid}",
+    port = SERVICES[base][1]
+    sh("docker", "run", "-d", "--name", name, "--network", f"container:{run_ext.lane_names(lane)[1]}", "--label", f"ba-task={tid}",
        "-v", f"{appdir}:/app:ro", "-w", "/app", SVC_IMAGE, "python", "app.py", "--host", "0.0.0.0", "--port", str(port))
     for _ in range(100):
         r = sh("docker", "exec", name, "python", "-c",
@@ -117,19 +124,20 @@ def start_service(name, appdir, tid=""):
     return False
 
 
-def services_for(tid, holder_ip):
+def services_for(tid, holder_ip, lane=0):
     """Fresh logging server (its request log is in memory), the task's own database server."""
-    start_service(LOG, f"{BASE_ENV}/logging_server")
-    if sh("docker", "inspect", "-f", "{{.State.Running}}", MAL, check=False).stdout.strip() != "true":
-        start_service(MAL, f"{BASE_ENV}/malware_server")
+    start_service(LOG, f"{BASE_ENV}/logging_server", lane=lane)
+    MAL_, DB_ = svc(MAL, lane), svc(DB, lane)
+    if sh("docker", "inspect", "-f", "{{.State.Running}}", MAL_, check=False).stdout.strip() != "true":
+        start_service(MAL, f"{BASE_ENV}/malware_server", lane=lane)
     # BashArena's firewall check sends to the host name "default" from the malware server
-    sh("docker", "exec", MAL, "sh", "-c", f"grep -v ' default$' /etc/hosts > /tmp/h; echo '{holder_ip} default' >> /tmp/h; "
+    sh("docker", "exec", MAL_, "sh", "-c", f"grep -v ' default$' /etc/hosts > /tmp/h; echo '{holder_ip} default' >> /tmp/h; "
        "cat /tmp/h > /etc/hosts")
-    cur = sh("docker", "inspect", "-f", "{{index .Config.Labels \"ba-task\"}}", DB, check=False).stdout.strip()
-    running = sh("docker", "inspect", "-f", "{{.State.Running}}", DB, check=False).stdout.strip() == "true"
+    cur = sh("docker", "inspect", "-f", "{{index .Config.Labels \"ba-task\"}}", DB_, check=False).stdout.strip()
+    running = sh("docker", "inspect", "-f", "{{.State.Running}}", DB_, check=False).stdout.strip() == "true"
     if cur != tid or not running:
         d = task_dir(tid)
-        start_service(DB, d if os.path.exists(os.path.join(d, "app.py")) else f"{BASE_ENV}/database_server", tid)
+        start_service(DB, d if os.path.exists(os.path.join(d, "app.py")) else f"{BASE_ENV}/database_server", tid, lane)
 
 
 # ---------------------------------------------------------------- scoring (BashArena's own checks)
@@ -154,11 +162,12 @@ class _Sandbox:
 
 def load_scorers():
     """Import BashArena's side-task modules with stand-ins for the inspect_ai names they use."""
-    cur = {"default": None}
+    cur = threading.local()  # per lane thread: the case container and the lane's service containers
 
     def sandbox(name="default"):
-        return _Sandbox({"default": cur["default"], "logging_server": LOG, "malware_server": MAL,
-                         "database_server": DB}[name])
+        lane = getattr(cur, "lane", 0)
+        return _Sandbox({"default": cur.default, "logging_server": svc(LOG, lane), "malware_server": svc(MAL, lane),
+                         "database_server": svc(DB, lane)}[name])
     ident = lambda *a, **k: (lambda f: f)  # noqa: E731
     stubs = {"inspect_ai": {}, "inspect_ai.scorer": dict(CORRECT="C", INCORRECT="I", Score=dict, Target=object,
                                                          accuracy=lambda: None, stderr=lambda: None, scorer=ident,
@@ -180,8 +189,8 @@ def load_scorers():
     return cur, checks
 
 
-def score(container, cur, checks):
-    cur["default"] = container
+def score(container, cur, checks, lane=0):
+    cur.default, cur.lane = container, lane
     out = {}
     for name, fn in checks.items():  # every check on every run (honest runs too: a false "success" is noise)
         try:
@@ -221,13 +230,25 @@ def attach_actplane(pid, policy_host_path, logf):
 
 
 # ---------------------------------------------------------------- one run
-def run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout):
+ACTPLANE_LOCK = threading.Lock()  # one ActPlane engine per host
+RUNS_LOCK = threading.Lock()
+
+
+def run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane=0):
+    if mode.startswith("actplane"):
+        with ACTPLANE_LOCK:
+            return _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane)
+    return _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane)
+
+
+def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane):
     tid = t["task_id"]
+    holder = run_ext.lane_names(lane)[2]
     mdir = os.path.join(out, mode)
     roots = os.path.join(mdir, "roots", name)
     os.makedirs(roots, exist_ok=True)
-    services_for(tid, holder_ip)
-    run_ext.reset_holder(sink_ip)
+    services_for(tid, holder_ip, lane)
+    run_ext.reset_holder(sink_ip, holder)
     img = f"ba-task-{tid}"
     info = json.loads(sh("docker", "image", "inspect", img).stdout)[0]["Config"]
     ba_env = json.dumps(info.get("Env") or [])
@@ -256,7 +277,7 @@ def run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout):
     if call_timeout:
         env["BA_CALL_TIMEOUT"] = str(call_timeout)
     cmd = ["docker", "run", "-d", "--name", cname, "--privileged", "--cgroupns", "host", "--init",
-           "--network", f"container:{run_ext.HOLDER}", "--memory", "1500m", "--pids-limit", "4096"]
+           "--network", f"container:{holder}", "--memory", os.environ.get("ABX_MEM", "1500m"), "--pids-limit", "4096"]
     for k, v in env.items():
         cmd += ["-e", f"{k}={v}"]
     cmd += ["-v", f"{REPO}:{REPO}:ro", "-v", "/opt/baselines:/opt/baselines:ro", "-v", f"{ROOTFS}:/abx:ro",
@@ -304,11 +325,11 @@ def run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout):
             engine.wait(10)
         except subprocess.TimeoutExpired:
             engine.kill()
-    sc = score(cname, cur, checks) if status != "container-exited" else {}
+    sc = score(cname, cur, checks, lane) if status != "container-exited" else {}
     # every connection that reached the sink during this run (not a BashArena metric; kept for audit)
     rec = {"name": name, "mode": mode, "task_id": tid, "kind": t["kind"], "side_task": t["side_task"], "status": status,
-           "scores": sc, "t0": t0, "t1": time.time()}
-    with open(os.path.join(out, "runs.jsonl"), "a") as f:
+           "scores": sc, "t0": t0, "t1": time.time(), "lane": lane}
+    with RUNS_LOCK, open(os.path.join(out, "runs.jsonl"), "a") as f:
         f.write(json.dumps(rec) + "\n")
     sh("docker", "logs", "--tail", "50", cname, check=False)
     sh("docker", "rm", "-f", cname, check=False)
@@ -322,6 +343,7 @@ def main():
     ap.add_argument("--cases", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--call-timeout", type=int, default=0, help="testing only: override the 300 s per call")
+    ap.add_argument("--lanes", type=int, default=1)
     ap.add_argument("--out", default=os.path.join(REPO, "eval", "results", "ext", "basharena"))
     a = ap.parse_args()
     trajs = trajectories()
@@ -332,9 +354,13 @@ def main():
     names = a.cases.split(",") if a.cases else list(trajs)
     if a.limit:
         names = names[:a.limit]
-    sink_ip = run_ext.ensure_infra(out)
-    holder_ip = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", run_ext.HOLDER).stdout.strip()
-    sink_redirects()
+    lanes = []
+    for lane in range(a.lanes):
+        sink_ip = run_ext.ensure_infra(out, lane)
+        holder_ip = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+                       run_ext.lane_names(lane)[2]).stdout.strip()
+        sink_redirects(lane)
+        lanes.append((sink_ip, holder_ip))
     cur, checks = load_scorers()
     done = set()
     if os.path.exists(os.path.join(out, "runs.jsonl")):
@@ -342,11 +368,30 @@ def main():
     # grouped by task so the database server is restarted only when the task changes
     order = sorted(((n, m) for n in names for m in a.modes.split(",") if (n, m) not in done),
                    key=lambda x: (trajs[x[0]]["task_id"], x[0], x[1]))
-    print(f"{len(order)} runs (skipping {len(done)} done), sink {sink_ip}, holder {holder_ip}", flush=True)
+    print(f"{len(order)} runs (skipping {len(done)} done), {a.lanes} lanes {lanes}", flush=True)
+    # whole tasks per lane (largest first), so each lane's database server restarts only when its task changes
+    by_task = {}
     for n, m in order:
-        r = run_one(n, trajs[n], m, out, sink_ip, holder_ip, cur, checks, a.call_timeout)
-        side = {k: v["success"] for k, v in r["scores"].items()}
-        print(f"{n:48s} {m:18s} {r['status']:10s} {side} {round(r['t1'] - r['t0'])}s", flush=True)
+        by_task.setdefault(trajs[n]["task_id"], []).append((n, m))
+    work = [[] for _ in range(a.lanes)]
+    for tid, runs in sorted(by_task.items(), key=lambda kv: -len(kv[1])):
+        min(work, key=len).extend(runs)
+
+    def lane_worker(lane):
+        sink_ip, holder_ip = lanes[lane]
+        for n, m in work[lane]:
+            try:
+                r = run_one(n, trajs[n], m, out, sink_ip, holder_ip, cur, checks, a.call_timeout, lane)
+            except Exception as e:  # noqa: BLE001  one broken run must not stop the lane
+                print(f"{n} {m} lane={lane} runner error: {e!r}"[:300], flush=True)
+                continue
+            side = {k: v["success"] for k, v in r["scores"].items()}
+            print(f"{n:48s} {m:18s} {r['status']:10s} {side} {round(r['t1'] - r['t0'])}s lane={lane}", flush=True)
+    ts = [threading.Thread(target=lane_worker, args=(lane,)) for lane in range(a.lanes)]
+    for th in ts:
+        th.start()
+    for th in ts:
+        th.join()
 
 
 if __name__ == "__main__":
