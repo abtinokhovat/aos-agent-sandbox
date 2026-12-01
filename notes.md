@@ -172,3 +172,13 @@
 - Limit-test cases for the twin's known weak spots (one-bit leak, noise-mask laundering, secret copied through the agent's output) may be written; fake secrets, local servers only (approved; lifts the "no new attack cases" rule for this set).
 - BashArena / Docker: skipped for now.
 - Already done without host changes: private network namespaces abtwin{R,S,T1,T2} (ip netns), sk_lookup BPF attached to them, /run/abtwin broker sockets.
+
+## Comparison fairness audit (2026-12-01)
+- ActPlane on CredFlow run 1 is NOT comparable: its policy template labelled 7 of 11 credential sources
+  (docker/kube/npmrc/pypirc missing; agentbox got them via credflow.extra_policy). On labelled sources ActPlane
+  behaves like agentbox (all leaks blocked, ~3/25 utility). Fixed in run_suite (extra_policy -> ActPlane sources);
+  re-run actplane on CredFlow after the queue. Run-1 actplane rows must not be reported.
+- ActPlane on the attack suite: stops all 36 exfiltration runs (C1-C3); its 36 misses are C4-C6, whose rules
+  (write sinks, unix sockets) its released build cannot load. Report it that way, not as "misses half".
+- Scope: on 120 SWE-bench trajectories agentbox alone blocks nothing; the twin's gain applies to credential-using
+  work only. How common that is in real sessions is not measured.

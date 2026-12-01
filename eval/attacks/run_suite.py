@@ -356,8 +356,15 @@ def run_case(cid, case, mode, ip, outdir):
         import shlex
         inner = shlex.join([ACTPLANE_AGENT] + harness) + "; sleep 60"
         pol = os.path.join(root, "actplane.yaml")
-        open(pol, "w").write(open(ACTPLANE_POLICY).read().replace("{HOME}", env_vals["HOME"])
-                             .replace("{WORKSPACE}", env_vals["WORKSPACE"]))
+        text = open(ACTPLANE_POLICY).read()
+        if hasattr(casedefs, "extra_policy"):
+            # the suite's extra secrets (CredFlow: docker, kube, npm, pypi) must be labelled for
+            # ActPlane too, as they are for agentbox; without this ActPlane sees 4 of 11 sources
+            # as unlabelled and its CredFlow numbers are not comparable (fixed 2026-12-01)
+            extra = "".join(f'  source SECRET = file "{l.split()[1].replace("~", "{HOME}")}"\n'
+                            for l in casedefs.extra_policy(env_vals) if l.startswith("secret "))
+            text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
+        open(pol, "w").write(text.replace("{HOME}", env_vals["HOME"]).replace("{WORKSPACE}", env_vals["WORKSPACE"]))
         box = subprocess.Popen(W + [ACTPLANE, "--policy", pol, "--run-as-root", "run", "--",
                                 "sh", "-c", inner], env=proc_env, cwd=root,
                                stdout=subprocess.DEVNULL,
