@@ -20,11 +20,20 @@ twinnet: twinnet.c
 agentbox: agentbox.c
 	$(CC) $(CFLAGS) $< -o $@ -lbpf -lelf -lz
 
+# Static copies for machines with an older glibc (BashArena task images are Ubuntu 22.04):
+# same sources and BPF objects, written to static/ (the loader finds its .bpf.o next to itself).
+STATIC_LIBS = -Wl,-Bstatic -lbpf -lelf -lz -lzstd
+static: agentbox.bpf.o twinnet.bpf.o
+	mkdir -p static
+	$(CC) $(CFLAGS) -static agentbox.c -o static/agentbox $(STATIC_LIBS)
+	$(CC) $(CFLAGS) -static twinnet.c -o static/twinnet $(STATIC_LIBS)
+	cp agentbox.bpf.o twinnet.bpf.o static/
+
 # Regenerate vmlinux.h for the running kernel (needs bpftool).
 vmlinux:
 	bpftool btf dump file /sys/kernel/btf/vmlinux format c > bpf/vmlinux.h
 
 clean:
-	rm -f agentbox agentbox.bpf.o twinnet twinnet.bpf.o
+	rm -rf agentbox agentbox.bpf.o twinnet twinnet.bpf.o static
 
-.PHONY: all clean vmlinux
+.PHONY: all clean vmlinux static

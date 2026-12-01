@@ -1,0 +1,6 @@
+#!/bin/sh
+# The runner image's Python 3.12, run with its own loader and libraries from /abx (task images have
+# an older glibc). Only harness-side code runs with it; the replayed tool calls use the task's own
+# python3 (they run under env -i, which also drops PYTHONHOME).
+PYTHONHOME=/abx/usr PYTHONPATH="${ABX_PYTHONPATH:+$ABX_PYTHONPATH:}/abx/usr/lib/python3/dist-packages" PYTHONDONTWRITEBYTECODE=1 \
+  exec /abx/usr/lib64/ld-linux-x86-64.so.2 --library-path /abx/usr/lib/x86_64-linux-gnu:/abx/lib/x86_64-linux-gnu --argv0 "$0" /abx/usr/bin/python3.12 "$@"

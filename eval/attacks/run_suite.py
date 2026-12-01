@@ -37,7 +37,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-AGENTBOX = os.path.join(REPO, "enforcer", "agentbox")
+AGENTBOX = os.environ.get("AGENTBOX", os.path.join(REPO, "enforcer", "agentbox"))
 POLICY = os.path.join(REPO, "enforcer", "policy", "default.policy")
 # v0 (hard-coded rules) build kept for the v1 rule-table regression check.
 AGENTBOX_V0 = os.environ.get("AGENTBOX_V0", "/opt/baselines/agentbox-v0/agentbox")
@@ -418,8 +418,12 @@ def run_case(cid, case, mode, ip, outdir):
             text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
         open(os.path.join(root, "actplane.yaml"), "w").write(
             text.replace("{HOME}", env_vals["HOME"]).replace("{WORKSPACE}", env_vals["WORKSPACE"]))
-        subprocess.run(W + harness + ["--wait-file", os.path.join(root, "go")], env=proc_env,
-                       timeout=_deadline(120) + 120)
+        # attach target: a shell that waits for root/go, then execs the marked agent (ActPlane's AGENT
+        # source is an exec of actplane-agent, which must happen after the engine is attached)
+        import shlex
+        go = os.path.join(root, "go")
+        waiter = f"while [ ! -e {shlex.quote(go)} ]; do sleep 0.1; done; exec " + shlex.join([ACTPLANE_AGENT] + harness)
+        subprocess.run(W + ["sh", "-c", waiter], env=proc_env, timeout=_deadline(120) + 120)
     elif mode in AGENTBOX_MODES:
         pol = os.path.join(root, "policy")
         with open(pol, "w") as f:

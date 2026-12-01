@@ -1,0 +1,3 @@
+#!/bin/sh
+# Same Python with AgentTrust's virtualenv packages (the guard runs as on the host)
+ABX_PYTHONPATH=/opt/baselines/venv/lib/python3.12/site-packages:/opt/baselines/AgentTrust/src exec "$(dirname "$0")/python3" "$@"
