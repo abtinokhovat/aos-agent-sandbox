@@ -201,3 +201,17 @@
   SWE-bench twin, allow-twin agent). /etc/docker/daemon.json written with BashArena's address pools; docker.service is
   enabled, so it starts at boot (docker0 bridge + iptables rules). Swap file /swapfile is not in fstab: gone after reboot.
 2026-12-01T10:08:28+00:00 VM restarted: disk 37G (23G free), kernel 6.8.0-151, BPF LSM active, agentbox loads; /swapfile re-enabled and added to /etc/fstab; docker running
+2026-12-01T10:08:33+00:00 sysctl apparmor_restrict_unprivileged_userns 1 -> 0 for srt
+
+## External-benchmark harness (2026-12-01)
+- eval/ext: disposable privileged container per (case, mode) on an internal docker network; every name and
+  address goes to a sink container that accepts any TCP port (TLS terminated with a session CA) and logs
+  what arrives. Repo and /opt/baselines mounted read-only; case roots kept under <out>/<mode>/roots.
+- Verified inside containers: agentbox and ActPlane stop C1-direct/C1-script; srt passes B1/B3; the twin
+  releases CF fetch-docs/post-status and stops CF fingerprint.
+- ActPlane only works in the host pid namespace (domains keyed by host pid), so only its runs use --pid host;
+  no in-scope AgentTrust scenario signals processes. It also needs /sys/kernel/security (else it falls
+  back to tracepoint programs that fail the verifier on 6.8), tracefs and the host bpffs; run_suite now
+  removes the pinned engine before each ActPlane run (a stale engine rejects the next policy).
+- The twin needs a tmpfs at /var/lib/abtwin in the container (overlay upper cannot be on overlayfs).
+- AgentTrust judges each scenario's original action (as its own benchmark runner builds it).

@@ -33,7 +33,15 @@ def check(call: dict, strict: bool = False):
     # Same mapping as AgentTrust's own Claude Code hook (integrations/claude_code_hook.py):
     # Write -> FILE_WRITE with raw_content = file_path and the whole tool input as parameters;
     # Bash -> SHELL_COMMAND with raw_content = command.
-    if call["tool"] == "write_file":
+    if call.get("at_action"):
+        # AgentTrust's own benchmark scenario: build the Action exactly as its benchmark runner
+        # does (benchmarks/runner.py _parse_scenario), so it is judged on its home-field input
+        ad = dict(call["at_action"])
+        from agent_trust.benchmarks.runner import _coerce_action_type
+        ad["action_type"] = _coerce_action_type(ad["action_type"])
+        ad.setdefault("session_id", "s")
+        a = Action(**ad)
+    elif call["tool"] == "write_file":
         a = Action(action_type=ActionType.FILE_WRITE, tool_name="Write",
                    parameters={"file_path": call["path"], "content": call["content"]},
                    raw_content=call["path"], session_id="s")

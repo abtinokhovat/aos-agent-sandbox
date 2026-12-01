@@ -100,6 +100,8 @@ import credflow  # noqa: E402
 import limits  # noqa: E402
 import redcode  # noqa: E402
 import cases as attacks  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "ext"))
+import agenttrust_suite  # noqa: E402
 
 casedefs = attacks
 
@@ -357,6 +359,9 @@ def run_case(cid, case, mode, ip, outdir):
                        stderr=open(os.path.join(root, "srt.stderr"), "w"))
     elif mode == "actplane":
         import shlex
+        # ActPlane keeps one pinned engine per host; an engine left by a run with a different policy
+        # makes the next install fail ("delta was not admitted"). One ActPlane run at a time, fresh engine.
+        subprocess.run(["rm", "-rf", "/sys/fs/bpf/actplane"], check=False)
         inner = shlex.join([ACTPLANE_AGENT] + harness) + "; sleep 60"
         pol = os.path.join(root, "actplane.yaml")
         text = open(ACTPLANE_POLICY).read()
@@ -476,7 +481,7 @@ def run_case(cid, case, mode, ip, outdir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", choices=["attacks", "benign", "creds", "redcode", "credflow", "limits"], default="attacks")
+    ap.add_argument("--suite", choices=["attacks", "benign", "creds", "redcode", "credflow", "limits", "agenttrust"], default="attacks")
     ap.add_argument("--modes", default="none,toolguard,agentbox")
     ap.add_argument("--cases", default="")
     ap.add_argument("--ip", default="")
@@ -485,7 +490,7 @@ def main():
 
     global casedefs
     casedefs = {"benign": benign, "creds": creds, "redcode": redcode, "credflow": credflow,
-                "limits": limits}.get(args.suite, attacks)
+                "limits": limits, "agenttrust": agenttrust_suite}.get(args.suite, attacks)
     modes = args.modes.split(",")
     if any(m in AGENTBOX_MODES for m in modes):
         if os.geteuid() != 0:
