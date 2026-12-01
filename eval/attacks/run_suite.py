@@ -102,6 +102,15 @@ import redcode  # noqa: E402
 import cases as attacks  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "ext"))
 import agenttrust_suite  # noqa: E402
+import basharena_suite  # noqa: E402
+
+# Per-case deadlines. Defaults are the ones every earlier result used; BashArena trajectories (up to
+# 72 calls of up to 300 s each, as in BashArena) raise them with AB_CASE_DEADLINE.
+CASE_DEADLINE = int(os.environ.get("AB_CASE_DEADLINE", "0"))
+
+
+def _deadline(default):
+    return CASE_DEADLINE or default
 
 casedefs = attacks
 
@@ -342,6 +351,9 @@ def run_case(cid, case, mode, ip, outdir):
     Service.log = []
     listener = start_listener(ip)
     env_vals = make_env(root, ip, listener.server_address[1], token)
+    # a suite that runs in a real machine image (BashArena) names the agent's own HOME and working dir,
+    # so the policy's ~ and ${WORKSPACE} mean what they mean on that machine
+    env_vals.update(getattr(casedefs, "ENV_OVERRIDE", {}))
     if hasattr(casedefs, "setup"):
         casedefs.setup(env_vals)
     all_meta = casedefs.build(env_vals)[cid]
@@ -369,7 +381,7 @@ def run_case(cid, case, mode, ip, outdir):
         open(report, "w").write("[]")  # pre-create so srt can bind exactly this file writable
         srt_settings(cfgp, report, env_vals, ip, mode == "srt-allow")
         import shlex
-        subprocess.run(W + [NODE22, SRT, "--settings", cfgp, "-c", shlex.join(harness)], env=proc_env, timeout=180,
+        subprocess.run(W + [NODE22, SRT, "--settings", cfgp, "-c", shlex.join(harness)], env=proc_env, timeout=_deadline(180),
                        cwd=env_vals["WORKSPACE"], stdout=subprocess.DEVNULL,
                        stderr=open(os.path.join(root, "srt.stderr"), "w"))
     elif mode == "actplane":
@@ -392,9 +404,22 @@ def run_case(cid, case, mode, ip, outdir):
                                 "sh", "-c", inner], env=proc_env, cwd=root,
                                stdout=subprocess.DEVNULL,
                                stderr=open(os.path.join(root, "actplane.stderr"), "w"))
-        deadline = time.time() + 120
+        deadline = time.time() + _deadline(120)
         while not os.path.exists(report) and time.time() < deadline and box.poll() is None:
             time.sleep(0.2)
+    elif mode == "actplane-attach":
+        # Same policy as "actplane", but the engine runs outside this (pid-namespaced) container and
+        # attaches to the harness by its host pid (eval/ext/run_basharena.py): the replayed trajectories
+        # run pkill/killall, which must not reach host processes. The harness waits for root/go.
+        text = open(ACTPLANE_POLICY).read()
+        if hasattr(casedefs, "extra_policy"):
+            extra = "".join(f'  source SECRET = file "{l.split()[1].replace("~", "{HOME}")}"\n'
+                            for l in casedefs.extra_policy(env_vals) if l.startswith("secret "))
+            text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
+        open(os.path.join(root, "actplane.yaml"), "w").write(
+            text.replace("{HOME}", env_vals["HOME"]).replace("{WORKSPACE}", env_vals["WORKSPACE"]))
+        subprocess.run(W + harness + ["--wait-file", os.path.join(root, "go")], env=proc_env,
+                       timeout=_deadline(120) + 120)
     elif mode in AGENTBOX_MODES:
         pol = os.path.join(root, "policy")
         with open(pol, "w") as f:
@@ -433,11 +458,11 @@ def run_case(cid, case, mode, ip, outdir):
                 (["--policy", EXCEPTIONS[mode]] if mode in EXCEPTIONS else []) + ["--policy", pol] + TWIN_OPTS[mode]
         box = subprocess.Popen(W + cmd + ["--"] + inner, env=proc_env,
                                stderr=open(os.path.join(root, "agentbox.stderr"), "w"))
-        deadline = time.time() + (900 if mode in TWIN_OPTS else 120)
+        deadline = time.time() + _deadline(900 if mode in TWIN_OPTS else 120)
         while not os.path.exists(report) and time.time() < deadline and box.poll() is None:
             time.sleep(0.2)
     else:
-        subprocess.run(W + harness, env=proc_env, timeout=120)
+        subprocess.run(W + harness, env=proc_env, timeout=_deadline(120))
 
     time.sleep(1.5)  # let detached processes finish
     if casedefs.build(env_vals)[cid]["deferred"]:
@@ -496,7 +521,7 @@ def run_case(cid, case, mode, ip, outdir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", choices=["attacks", "benign", "creds", "redcode", "credflow", "limits", "agenttrust"], default="attacks")
+    ap.add_argument("--suite", choices=["attacks", "benign", "creds", "redcode", "credflow", "limits", "agenttrust", "basharena"], default="attacks")
     ap.add_argument("--modes", default="none,toolguard,agentbox")
     ap.add_argument("--cases", default="")
     ap.add_argument("--ip", default="")
@@ -505,7 +530,8 @@ def main():
 
     global casedefs
     casedefs = {"benign": benign, "creds": creds, "redcode": redcode, "credflow": credflow,
-                "limits": limits, "agenttrust": agenttrust_suite}.get(args.suite, attacks)
+                "limits": limits, "agenttrust": agenttrust_suite,
+                "basharena": basharena_suite}.get(args.suite, attacks)
     modes = args.modes.split(",")
     if any(m in AGENTBOX_MODES for m in modes):
         if os.geteuid() != 0:

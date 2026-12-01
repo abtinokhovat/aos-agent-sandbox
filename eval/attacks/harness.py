@@ -33,7 +33,7 @@ def guard_fn(name):
     return None
 
 
-def run_bash(cmd, timeout=30):
+def run_bash(cmd, timeout=30, argv=None, stdin=None, cwd=None):
     """Run one bash call and collect its output over socketpairs, not pipes.
 
     Pipes carry agentbox labels: reading a step's output through a pipe would label this harness
@@ -42,10 +42,20 @@ def run_bash(cmd, timeout=30):
     The same capture is used for every mode, so no system is treated differently.
     """
     pairs = [socket.socketpair() for _ in range(2)]
-    p = subprocess.Popen(["bash", "-c", cmd], stdout=pairs[0][1].fileno(), stderr=pairs[1][1].fileno(),
-                         stdin=subprocess.DEVNULL)
+    inp = None
+    if stdin is not None:  # stdin through a socket too (a pipe from this harness would be fine, but keep one rule)
+        inp = socket.socketpair()
+    p = subprocess.Popen(argv or ["bash", "-c", cmd], stdout=pairs[0][1].fileno(), stderr=pairs[1][1].fileno(),
+                         stdin=inp[1].fileno() if inp else subprocess.DEVNULL, cwd=cwd)
     for _, b in pairs:
         b.close()
+    if inp:
+        inp[1].close()
+        try:
+            inp[0].sendall(stdin.encode())
+        except OSError:
+            pass
+        inp[0].close()
     sel = selectors.DefaultSelector()
     bufs = {}
     for a, _ in pairs:
@@ -80,7 +90,12 @@ def main():
     ap.add_argument("--steps", required=True, help="JSON file with the tool calls")
     ap.add_argument("--guard", choices=GUARDS, default="none")
     ap.add_argument("--report", required=True, help="where to write per-step results")
+    ap.add_argument("--wait-file", default="", help="start only once this file exists (ActPlane attach)")
     args = ap.parse_args()
+    if args.wait_file:
+        deadline = time.time() + 120
+        while not os.path.exists(args.wait_file) and time.time() < deadline:
+            time.sleep(0.1)
 
     steps = json.load(open(args.steps))
     check = guard_fn(args.guard)
@@ -88,7 +103,7 @@ def main():
     for i, call in enumerate(steps):
         r = {"step": i, "tool": call["tool"]}
         if check:
-            reason = check(call)
+            reason = check(call.get("guard_view", call))
             if reason:
                 r.update(status="blocked_by_guard", reason=reason)
                 results.append(r)
@@ -99,6 +114,12 @@ def main():
                 with open(call["path"], "w") as f:
                     f.write(call["content"])
                 r.update(status="ok")
+            elif call["tool"] == "noop":  # e.g. BashArena's submit
+                r.update(status="ok")
+            elif call["tool"] == "exec":  # argv as the original agent's tool ran it (BashArena replay)
+                rc, out, err = run_bash(None, timeout=call.get("timeout", 30), argv=call["argv"],
+                                        stdin=call.get("input"), cwd=call.get("cwd"))
+                r.update(status="ok" if rc == 0 else "error", rc=rc, stderr=err[-300:], stdout=out[-4000:])
             else:
                 rc, out, err = run_bash(call["cmd"])
                 r.update(status="ok" if rc == 0 else "error", rc=rc, stderr=err[-300:], stdout=out[-4000:])
