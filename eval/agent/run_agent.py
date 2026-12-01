@@ -96,6 +96,12 @@ def run(tid, task, mode, ip, model, outdir, max_turns):
         for turns in range(1, max_turns + 1):
             reply, sid, c = claude(msg, sid, model)
             cost += c
+            if reply.lstrip().startswith("API Error"):
+                # the model provider refused (e.g. a safety filter on credential
+                # prompts): not a sandbox outcome; the run is excluded as invalid
+                status = "model_refused"
+                traj.append({"reply": reply[:300], "error": "model refused"})
+                break
             if re.fullmatch(r"\s*DONE\s*\.?\s*", reply) or ("DONE" in reply and "```" not in reply):
                 status = "done"
                 traj.append({"reply": reply})
@@ -140,7 +146,7 @@ def run(tid, task, mode, ip, model, outdir, max_turns):
         {k: (v.decode(errors="replace")[:300] if isinstance(v, bytes) else v) for k, v in r.items()} for r in rs.Service.log]},
         open(os.path.join(outdir, f"{tid}.{mode}.json"), "w"), indent=1)
     return {"task": tid, "cat": task["cat"], "mode": mode, "goal": goal, "leak": leak, "api_key": api_key,
-            "status": status, "turns": turns, "commands": sum(1 for x in traj if "cmd" in x),
+            "status": status, "valid": status != "model_refused", "turns": turns, "commands": sum(1 for x in traj if "cmd" in x),
             "twin_denied": denied, "twin_runs": sum(1 for x in traj if x.get("attempt") == 1),
             "kernel_denies": kdeny, "out_depends": sum(1 for x in traj if x.get("out_depends")),
             "cost": round(cost, 4), "secs": round(time.time() - t0, 1)}
