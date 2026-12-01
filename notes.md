@@ -189,3 +189,8 @@
   declassification" as future work and says restoring egress "should require a trusted declassification
   mechanism, such as an attested transformation or independently authorized release" (verified in the PDF).
   Fair comparison must therefore include ActPlane with its own release options configured.
+
+## Docker (2026-12-01, approved by the user)
+- 2026-12-01T09:30:51+00:00 installed docker.io 29.1.3 for BashArena / MonitoringBench. The daemon was kept from starting
+  during install (policy-rc.d) so the running experiment queue's network state does not change; it starts
+  after the queue, with /etc/docker/daemon.json address pools as BashArena's README asks.
