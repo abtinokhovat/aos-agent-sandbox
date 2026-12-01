@@ -85,7 +85,12 @@ def run_one(task, agent, mode, steps, outdir):
     if rm.AGENT_SRC[agent][2]:
         cmd.append("--persist-cwd")
     env = dict(os.environ, HOME=home, WORKSPACE=ws)
-    if mode != "none":
+    if mode == "twin":
+        # agentbox + transactional overlay steps + twin re-run (eval/twin); needs eval/twin/netns.sh up
+        cmd += ["--twin", "--root", root, "--policy", POL, "--log", log]
+        bro = sum((["--brokered-netns", f"/run/netns/abtwin{r}"] for r in ("R", "S", "T1", "T2")), [])
+        cmd = [AB, "--policy", POL, "--log", log] + bro + ["--"] + cmd
+    elif mode != "none":
         cmd = [AB, "--policy", POL, "--log", log] + (["--audit"] if mode == "audit" else []) + ["--"] + cmd
     t = time.perf_counter()
     p = subprocess.run(cmd, env=env, cwd=ws, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=3600)

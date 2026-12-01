@@ -25,7 +25,7 @@ a rename into a CFG_DIR is denied as usual); whiteouts become unlinks.
                   --log agentbox.jsonl [--twins 1] [--noise] [--fake token|all] [--wait 20]
   twin_harness.py --fakegen SRC DST SEED MODE        (internal)
 """
-import argparse, glob, hashlib, json, math, os, random, re, shlex, shutil, signal, socket, stat
+import argparse, base64, glob, hashlib, json, math, os, random, re, shlex, shutil, signal, socket, stat
 import subprocess, sys, time
 
 OVL = "/tmp/twin/ovl"
@@ -64,6 +64,28 @@ def _scramble(b, rnd):
     return bytes(out)
 
 
+def _fake_b64(tok, after, rnd):
+    """A base64 token that decodes to printable text (docker 'auth',
+    basic-auth headers) is faked inside: decode, fake, re-encode, so the
+    twin still decodes it to user:password of the same shape."""
+    pad = len(after) - len(after.lstrip(b"="))
+    raw = tok + b"=" * pad
+    if len(raw) % 4 or len(tok) < 12:
+        return None
+    try:
+        dec = base64.b64decode(raw, validate=True)
+        if not dec or any(x < 32 or x > 126 for x in dec):
+            return None
+    except Exception:
+        return None
+    for _ in range(8):
+        fk = fake_bytes(dec, rnd.random(), "token")
+        enc = base64.b64encode(fk)
+        if fk != dec and enc.endswith(b"=" * pad) and len(enc) == len(raw):
+            return enc[:len(tok)]
+    return None
+
+
 STRUCT = re.compile(rb"^(\s*(?:-----[A-Z ]+-----|\[[^\]]*\])\s*)$")
 KEYPART = re.compile(rb"^(\s*[\"']?[\w.\-]+[\"']?\s*[:=]\s*)(.*)$")
 
@@ -80,7 +102,7 @@ def fake_bytes(data, seed, mode):
             out += data[pos:m.start()]
             t = m.group(0)
             if _secretish(t):
-                t = _scramble(t, rnd)
+                t = _fake_b64(t, data[m.end():m.end() + 2], rnd) or _scramble(t, rnd)
                 n += 1
             out += t
             pos = m.end()

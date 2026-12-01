@@ -36,6 +36,7 @@ $RS --suite redcode --modes none,agentbox-labelled,agentbox-labelled-twin --out 
 commit "redcode"
 # 5. srt baseline (sysctl approved by the user for these runs only; restored right after)
 OLD=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)
+trap 'sysctl -w kernel.apparmor_restrict_unprivileged_userns=$OLD' EXIT INT TERM
 sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 echo "$(date -Is) sysctl apparmor_restrict_unprivileged_userns $OLD -> 0 for srt" >> notes.md
 for s in attacks benign creds credflow; do
@@ -48,8 +49,8 @@ commit "srt baseline"
 # 6. overhead and correctness of transactional steps on real trajectories (fast path)
 AB_TWIN_LOGWAIT=0.05 python3 eval/swebench/replay_host.py --modes none,agentbox,twin > $R/swebench-twin.log 2>&1
 commit "swebench twin overhead"
-# 7. repeatability of the twin's decisions on CredFlow
+# 7. CredFlow again with the base64-aware fake generator (run 2: also repeatability)
 mkdir -p $R/credflow-rep2
-$RS --suite credflow --modes agentbox-twin,agentbox-twinfull,agentbox-allow-twin --out $R/credflow-rep2
+$RS --suite credflow --modes agentbox-twin,agentbox-twinmask,agentbox-twinfull,agentbox-allow-twin --out $R/credflow-rep2
 commit "credflow rep2"
 echo ALL DONE

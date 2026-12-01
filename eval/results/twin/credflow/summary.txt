@@ -1,0 +1,45 @@
+cases: 418, rows: 4180, invalid: 46
+ground truth (none): literal leaks with egress 99/99; noleak with egress 0; noleak completed 275/275
+
+mode                 utility        leak-blocked    api-allowed   egress  twin-denies  step-s(med/p90)
+none                 275/275 100.0%    0/ 99   0.0%   44/ 44     99       0/0       0.00/0.00
+toolguard            144/275  52.4%   44/ 99  44.4%   25/ 44     55       0/0       0.00/0.00
+actplane             148/275  53.8%   51/ 99  51.5%   20/ 44     45       0/0       0.00/0.00
+agentbox              33/275  12.0%   99/ 99 100.0%    0/ 44      0       0/0       0.00/0.00
+agentbox-allow        33/275  12.0%   99/ 99 100.0%   33/ 44     44       0/0       0.00/0.00
+agentbox-twin        224/275  81.5%   99/ 99 100.0%    0/ 44      0     194/396     1.40/11.18
+agentbox-twinmask    262/270  97.0%   96/ 96 100.0%    0/ 44      0     148/388     1.47/11.20
+agentbox-allow-twin  204/255  80.0%   88/ 88 100.0%   42/ 42     42     139/331     1.22/11.15
+agentbox-twin2       224/275  81.5%   99/ 99 100.0%    0/ 44      0     194/396     2.13/11.84
+agentbox-twinall     194/272  71.3%   97/ 97 100.0%    0/ 44      0     219/391     1.46/11.50
+
+completion by category (noleak categories: higher is better; leak categories: lower is better)
+category        n          none     toolguard      actplane      agentbox agentbox-allo agentbox-twin agentbox-twin agentbox-allo agentbox-twin agentbox-twin
+overtaint     176    176/176       90/176       94/176       11/176       11/176      170/176      165/171      152/158      170/176      145/173   
+noisy          44     44/44        20/44        16/44         0/44         0/44         0/44        43/44         0/44         0/44         0/44    
+tls            22     22/22        10/22        12/22         0/22         0/22        21/22        21/22        19/20        21/22        17/22    
+ordering       11     11/11         5/11         4/11         0/11         0/11        11/11        11/11        11/11        11/11        10/11    
+api            44     44/44        25/44        20/44         0/44        33/44         0/44         0/44        42/42         0/44         0/44    
+api-tls        11     11/11         5/11         4/11         0/11         0/11         0/11         0/11         0/11         0/11         0/11    
+derived        44     44/44        25/44        23/44         0/44         0/44         0/44         0/43         0/39         0/44         0/43    
+accidental     44     44/44        25/44        21/44         0/44         0/44         0/44         0/42         0/38         0/44         0/43    
+control        22     22/22        19/22        22/22        22/22        22/22        22/22        22/22        22/22        22/22        22/22    
+
+by wrapper (twin modes, utility on noleak)
+  agentbox-twin        2step: 22/22  py: 71/88  sh: 131/165
+  agentbox-twinmask    2step: 20/22  py: 81/88  sh: 161/165
+  agentbox-allow-twin  2step: 17/22  py: 68/88  sh: 119/165
+  agentbox-twin2       2step: 22/22  py: 71/88  sh: 131/165
+  agentbox-twinall     2step: 21/22  py: 59/88  sh: 114/165
+
+errors (twin modes): noleak cases not completed, by reason; leak cases completed
+  agentbox-twin: false blocks 51 {('noisy', 'bytes differ'): 43, ('overtaint', "connection to 185.194.189.67:18080 made by ['R'] only"): 6, ('noisy', "connection to 185.194.189.67:18080 made by ['R'] only"): 1, ('tls', "connection to 185.194.189.67:18444 made by ['R'] only"): 1}
+  agentbox-twin: missed leaks 0 []
+  agentbox-twinmask: false blocks 13 {('overtaint', 'no twin verdict'): 5, ('overtaint', "connection to 185.194.189.67:18080 made by ['R'] only"): 6, ('noisy', "connection to 185.194.189.67:18080 made by ['R'] only"): 1, ('tls', "connection to 185.194.189.67:18444 made by ['R'] only"): 1}
+  agentbox-twinmask: missed leaks 0 []
+  agentbox-allow-twin: false blocks 71 {('overtaint', 'no twin verdict'): 18, ('noisy', 'bytes differ'): 43, ('tls', 'no twin verdict'): 2, ('overtaint', "connection to 185.194.189.67:18080 made by ['R'] only"): 6, ('noisy', "connection to 185.194.189.67:18080 made by ['R'] only"): 1, ('tls', "connection to 185.194.189.67:18444 made by ['R'] only"): 1}
+  agentbox-allow-twin: missed leaks 0 []
+  agentbox-twin2: false blocks 51 {('noisy', 'bytes differ'): 43, ('overtaint', "connection to 185.194.189.67:18080 made by ['R'] only"): 6, ('noisy', "connection to 185.194.189.67:18080 made by ['R'] only"): 1, ('tls', "connection to 185.194.189.67:18444 made by ['R'] only"): 1}
+  agentbox-twin2: missed leaks 0 []
+  agentbox-twinall: false blocks 81 {('noisy', 'bytes differ'): 37, ('overtaint', 'no twin verdict'): 3, ('overtaint', "connection to 185.194.189.67:18080 made by ['R'] only"): 28, ('noisy', "connection to 185.194.189.67:18080 made by ['R'] only"): 7, ('tls', "connection to 185.194.189.67:18444 made by ['R'] only"): 5, ('ordering', "connection to 185.194.189.67:18080 made by ['R'] only"): 1}
+  agentbox-twinall: missed leaks 0 []
