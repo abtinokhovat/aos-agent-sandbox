@@ -223,3 +223,4 @@
   (abx-netns), so no veth is created per run. The partial AgentTrust guard run (78 runs) was discarded; the
   failed host steps are re-run by eval/pipeline.sh.
 2026-12-01T11:51:59+00:00 cloud-init-hotplugd.socket restarted (user-approved) to drop ~140 stale hotplug events for deleted docker veths; no config change
+2026-12-01T12:14:51+00:00 BashArena: base.Dockerfile copied to eval/ext/basharena/ without the inspect-tool-support line (playwright download failed; replay does not use it). Builds deferred until host CredFlow steps finish (docker veths restart dhcpcd).
