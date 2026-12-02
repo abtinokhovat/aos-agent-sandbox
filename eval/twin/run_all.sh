@@ -7,10 +7,7 @@ cd "$(dirname "$0")/../.."
 R=eval/results/twin
 RS="python3 eval/attacks/run_suite.py"
 TW=agentbox,agentbox-twin,agentbox-twinmask,agentbox-twin2,agentbox-twinall,agentbox-allow,agentbox-allow-twin,agentbox-twinfull
-commit() { git add -A $R eval/results/swebench 2>/dev/null; git commit -q -m "eval/twin results: $1
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01YKskdTSbv1uCPH15kJrzL9" && git push -q; }
+commit() { git add -A $R eval/results/swebench 2>/dev/null; git commit -q -m "eval/twin results: $1" && git push -q; }
 
 # 1. limit tests (3 reps)
 for rep in 1 2 3; do

@@ -7,10 +7,7 @@ S=eval/results/pipeline.status
 R=eval/results/twin
 RS="python3 eval/attacks/run_suite.py"
 say() { echo "$(date +%H:%M) $*" >> $S; }
-commit() { git add -A eval/results 2>/dev/null; git commit -q -m "eval results: $1
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01YKskdTSbv1uCPH15kJrzL9" && git push -q; say "committed: $1"; }
+commit() { git add -A eval/results 2>/dev/null; git commit -q -m "eval results: $1" && git push -q; say "committed: $1"; }
 
 while pgrep -f "[p]ipeline.sh" >/dev/null; do sleep 30; done
 say "harness-fix re-runs started (plain agentbox modes, socket capture)"

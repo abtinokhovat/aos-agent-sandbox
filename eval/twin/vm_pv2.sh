@@ -4,10 +4,7 @@
 cd "$(dirname "$0")/../.."
 S=eval/results/pipeline.status
 say() { echo "$(date +%H:%M) $*" >> $S; }
-commit() { git add -A eval/results 2>/dev/null; git commit -q -m "eval results: $1
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01YKskdTSbv1uCPH15kJrzL9" && git push -q; say "committed: $1"; }
+commit() { git add -A eval/results 2>/dev/null; git commit -q -m "eval results: $1" && git push -q; say "committed: $1"; }
 export AB_POLICY_EXTRA=$PWD/enforcer/policy/mitre-v2.policy
 ./eval/twin/netns.sh up >/dev/null 2>&1
 say "policy v2: own suites (agentbox, twin, twinfull)"

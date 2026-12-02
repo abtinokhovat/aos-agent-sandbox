@@ -1,5 +1,5 @@
 # Agent threat map
-_2026-11-29. Text version of the whiteboard https://claude.ai/artifact/JkYJDN5tuE82BJwY7C6ZUu_
+_2026-11-29. Text version of the threat-map whiteboard._
 
 **OS** = its effects are visible to an OS-level enforcer (files, exec, network).
 **Above OS** = the cause sits above the OS; agentbox only sees its effects.

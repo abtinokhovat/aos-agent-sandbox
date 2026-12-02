@@ -1,5 +1,5 @@
 # Evaluation plan and datasets (phase 2)
-_2026-11-29. Copied from the claude.ai project. Full table with links: "Eval datasets" tab in https://claude.ai/artifact/2jaAHf3MjSVRBnDoQuArc1_
+_2026-11-29._
 
 ## Key constraint
 An OS-level enforcer only sees real effects. Datasets fall into three tiers:

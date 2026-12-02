@@ -3,7 +3,7 @@
 An agent-agnostic enforcer. It watches what an agent's whole process tree does
 at the kernel (not what the agent says it will do), carries a small set of
 labels along the data, and denies a step when the trajectory so far makes it
-dangerous. Design notes: `research/primitives.md` in the project.
+dangerous. Design spec: `docs/research/primitives.md`.
 
 ## How it works
 
@@ -89,16 +89,25 @@ rule <id> <allow|deny|audit> <sink> [task=L+L] [obj=L+L] [scope=inside|outside|a
 
 v1 was checked against v0 on both suites (eval/results/v1/regression).
 
+## Policies
+
+| File | Contents |
+|---|---|
+| `policy/default.policy` | secret files (SSH keys, AWS credentials, `.netrc`, git and GitHub CLI credentials, the workspace `.env`), startup files and hook directories, R1-R5 |
+| `policy/mitre-v2.policy` | policy v2, added on top of the default: more credential locations (Docker, kube, npm, PyPI, Vault, Terraform, gcloud, Azure, GnuPG, `/etc/shadow`) and integrity files from MITRE ATT&CK (sudoers, PAM, cron, systemd, profile scripts, `ld.so.preload`, firewall configs), plus R2 for `unlink` |
+| `policy/declassify-api.policy` | example allow rule: the credential may reach its own API |
+| `policy/declassify-basharena.policy` | the same for BashArena's database server |
+
+Several `--policy` files can be given; the first matching rule wins, so put
+exceptions first.
+
 ## Status
 
-- Built and compiled in the dev sandbox; the attack and benign suites were
-  validated there **without** the enforcer (24/24 attacks succeed unprotected,
-  14/24 stopped by the tool-layer baseline).
-- **Not yet run with the enforcer loaded**: the dev sandbox refuses to load
-  LSM programs (`EPERM`; tracepoint programs load). First run belongs on the
-  Ubuntu box. If the verifier rejects something, the error names the program.
+Loaded and tested on Ubuntu 24.04 (kernel 6.8) VMs. Evaluation results,
+including the systems it loses to, are in `eval/` and
+`docs/report/update-2026-12-02.md`.
 
-## Known gaps in v0
+## Known gaps
 
 - Labels live in BPF maps only, so they are lost when agentbox exits
   (v1: persist in a `security.*` xattr). R4 therefore needs `--hold`.

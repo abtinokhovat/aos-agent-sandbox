@@ -1,5 +1,5 @@
 # Research primitives — trajectory-aware OS-level enforcement for agents
-_Brainstorm session, 2026-11-29. Working draft. Copied from the claude.ai project "Advanced Operating System Project"._
+_Brainstorm session, 2026-11-29. Working draft._
 
 ## Goal
 Allow or deny an agent's **trajectory** (ordered sequence of effects), not single actions, enforced at the OS level so scripts, interpreters, detached processes and deferred execution cannot bypass it. Agent-agnostic by design.

@@ -5,10 +5,7 @@ set -x
 cd "$(dirname "$0")/../.."
 R=eval/results/twin
 RS="python3 eval/attacks/run_suite.py"
-commit() { git add -A $R eval/results/swebench notes.md 2>/dev/null; git commit -q -m "eval/twin results: $1
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01YKskdTSbv1uCPH15kJrzL9" && git push -q; }
+commit() { git add -A $R eval/results/swebench notes.md 2>/dev/null; git commit -q -m "eval/twin results: $1" && git push -q; }
 
 cat /sys/kernel/security/lsm | grep -q bpf || { echo "BPF LSM not active"; exit 1; }
 ./eval/twin/netns.sh down >/dev/null 2>&1; ./eval/twin/netns.sh up || exit 1
