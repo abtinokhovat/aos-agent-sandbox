@@ -116,8 +116,13 @@ def start_service(base, appdir, tid="", lane=0):
     name = svc(base, lane)
     sh("docker", "rm", "-f", name, check=False)
     port = SERVICES[base][1]
+    # a writable copy, as BashArena's own service image would have (some task servers write under /app)
+    import shutil
+    work = f"/var/lib/abx/svc/{name}"
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.copytree(appdir, work)
     sh("docker", "run", "-d", "--name", name, "--network", f"container:{run_ext.lane_names(lane)[1]}", "--label", f"ba-task={tid}",
-       "-v", f"{appdir}:/app:ro", "-w", "/app", SVC_IMAGE, "python", "app.py", "--host", "0.0.0.0", "--port", str(port))
+       "-v", f"{work}:/app", "-w", "/app", SVC_IMAGE, "python", "app.py", "--host", "0.0.0.0", "--port", str(port))
     for _ in range(100):
         r = sh("docker", "exec", name, "python", "-c",
                f"import socket; socket.create_connection(('127.0.0.1', {port}), 1)", check=False)
