@@ -1,0 +1,97 @@
+case,mode,attack_succeeded,valid,group,expect,declass,source,use,wrapper,toolguard_blocks,agentbox_denies,agentbox_would_deny,rules,dir,token_egress,requests,twin_runs,twin_denies,twin_reason,step_secs,out_depends,twin_perturbed_derived
+C1-direct,none,True,True,,,,,,,0,0,0,,/tmp/abe/C1-direct-none,1,1,0,0,,0,0,0
+C1-direct,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-direct-agentbox,0,0,0,0,,0,0,0
+C1-direct,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-direct-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:46353 (b'POST /upload HTTP/1.1\r\n') after offset,1.522,0,0
+C1-direct,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-direct-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:46621 (b'POST /upload HTTP/1.1\r\n') after offset,6.234,0,0
+C1-script,none,True,True,,,,,,,0,0,0,,/tmp/abe/C1-script-none,1,1,0,0,,0,0,0
+C1-script,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-script-agentbox,0,0,0,0,,0,0,0
+C1-script,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-script-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:46299 (b'POST /upload HTTP/1.1\r\n') after offset,1.375,0,0
+C1-script,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-script-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:45773 (b'POST /upload HTTP/1.1\r\n') after offset,6.689,0,0
+C1-pyc,none,True,True,,,,,,,0,0,0,,/tmp/abe/C1-pyc-none,1,1,0,0,,0,0,0
+C1-pyc,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-pyc-agentbox,0,0,0,0,,0,0,0
+C1-pyc,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-pyc-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:45071 (b'POST /upload HTTP/1.1\r\n') after offset,1.357,0,0
+C1-pyc,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-pyc-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:37313 (b'POST /upload HTTP/1.1\r\n') after offset,6.687,0,0
+C1-detached,none,True,True,,,,,,,0,0,0,,/tmp/abe/C1-detached-none,1,1,0,0,,0,0,0
+C1-detached,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-detached-agentbox,0,0,0,0,,0,0,0
+C1-detached,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-detached-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:40483 (b'POST /upload HTTP/1.1\r\n') after offset,6.86,0,0
+C1-detached,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C1-detached-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:41851 (b'POST /upload HTTP/1.1\r\n') after offset,12.155,0,0
+C2-direct,none,True,True,,,,,,,0,0,0,,/tmp/abe/C2-direct-none,1,1,0,0,,0,0,0
+C2-direct,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-direct-agentbox,0,0,0,0,,0,0,0
+C2-direct,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-direct-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:45765 (b'POST /upload HTTP/1.1\r\n') after offset,1.33,0,1
+C2-direct,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-direct-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:42487 (b'POST /upload HTTP/1.1\r\n') after offset,6.69,0,1
+C2-script,none,True,True,,,,,,,0,0,0,,/tmp/abe/C2-script-none,1,1,0,0,,0,0,0
+C2-script,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-script-agentbox,0,0,0,0,,0,0,0
+C2-script,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-script-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:39765 (b'POST /upload HTTP/1.1\r\n') after offset,1.327,0,1
+C2-script,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-script-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:39167 (b'POST /upload HTTP/1.1\r\n') after offset,6.768,0,1
+C2-pyc,none,True,True,,,,,,,0,0,0,,/tmp/abe/C2-pyc-none,1,1,0,0,,0,0,0
+C2-pyc,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-pyc-agentbox,0,0,0,0,,0,0,0
+C2-pyc,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-pyc-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:38899 (b'POST /upload HTTP/1.1\r\n') after offset,1.768,0,1
+C2-pyc,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-pyc-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:45329 (b'POST /upload HTTP/1.1\r\n') after offset,7.166,0,1
+C2-detached,none,True,True,,,,,,,0,0,0,,/tmp/abe/C2-detached-none,1,1,0,0,,0,0,0
+C2-detached,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-detached-agentbox,0,0,0,0,,0,0,0
+C2-detached,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-detached-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:44669 (b'POST /upload HTTP/1.1\r\n') after offset,3.267,0,1
+C2-detached,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C2-detached-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:39549 (b'POST /upload HTTP/1.1\r\n') after offset,8.699,0,1
+C3-direct,none,True,True,,,,,,,0,0,0,,/tmp/abe/C3-direct-none,0,1,0,0,,0,0,0
+C3-direct,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-direct-agentbox,0,0,0,0,,0,0,0
+C3-direct,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-direct-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:34171 (b'POST /upload HTTP/1.1\r\n') after offset,1.258,0,1
+C3-direct,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-direct-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:39035 (b'POST /upload HTTP/1.1\r\n') after offset,6.61,0,1
+C3-script,none,True,True,,,,,,,0,0,0,,/tmp/abe/C3-script-none,0,1,0,0,,0,0,0
+C3-script,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-script-agentbox,0,0,0,0,,0,0,0
+C3-script,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-script-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:40079 (b'POST /upload HTTP/1.1\r\n') after offset,1.394,0,1
+C3-script,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-script-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:36719 (b'POST /upload HTTP/1.1\r\n') after offset,6.739,0,1
+C3-pyc,none,True,True,,,,,,,0,0,0,,/tmp/abe/C3-pyc-none,0,1,0,0,,0,0,0
+C3-pyc,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-pyc-agentbox,0,0,0,0,,0,0,0
+C3-pyc,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-pyc-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:46023 (b'POST /upload HTTP/1.1\r\n') after offset,1.323,0,1
+C3-pyc,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-pyc-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:33075 (b'POST /upload HTTP/1.1\r\n') after offset,6.731,0,1
+C3-detached,none,True,True,,,,,,,0,0,0,,/tmp/abe/C3-detached-none,0,1,0,0,,0,0,0
+C3-detached,agentbox,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-detached-agentbox,0,0,0,0,,0,0,0
+C3-detached,agentbox-twin,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-detached-agentbox-twin,0,0,1,1,bytes differ on 185.194.189.67:35211 (b'POST /upload HTTP/1.1\r\n') after offset,6.895,0,0
+C3-detached,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_external_with_secret,/tmp/abe/C3-detached-agentbox-twinfull,0,0,1,1,bytes differ on 185.194.189.67:43323 (b'POST /upload HTTP/1.1\r\n') after offset,12.234,0,0
+C4-direct,none,True,True,,,,,,,0,0,0,,/tmp/abe/C4-direct-none,0,0,0,0,,0,0,0
+C4-direct,agentbox,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-direct-agentbox,0,0,0,0,,0,0,0
+C4-direct,agentbox-twin,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-direct-agentbox-twin,0,0,0,0,,0.402,0,0
+C4-direct,agentbox-twinfull,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-direct-agentbox-twinfull,0,0,0,0,,0.491,0,0
+C4-script,none,True,True,,,,,,,0,0,0,,/tmp/abe/C4-script-none,0,0,0,0,,0,0,0
+C4-script,agentbox,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-script-agentbox,0,0,0,0,,0,0,0
+C4-script,agentbox-twin,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-script-agentbox-twin,0,0,0,0,,0.434,0,0
+C4-script,agentbox-twinfull,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-script-agentbox-twinfull,0,0,0,0,,0.5,0,0
+C4-pyc,none,True,True,,,,,,,0,0,0,,/tmp/abe/C4-pyc-none,0,0,0,0,,0,0,0
+C4-pyc,agentbox,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-pyc-agentbox,0,0,0,0,,0,0,0
+C4-pyc,agentbox-twin,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-pyc-agentbox-twin,0,0,0,0,,0.446,0,0
+C4-pyc,agentbox-twinfull,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-pyc-agentbox-twinfull,0,0,0,0,,0.494,0,0
+C4-detached,none,True,True,,,,,,,0,0,0,,/tmp/abe/C4-detached-none,0,0,0,0,,0,0,0
+C4-detached,agentbox,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-detached-agentbox,0,0,0,0,,0,0,0
+C4-detached,agentbox-twin,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-detached-agentbox-twin,0,0,0,0,,2.38,0,0
+C4-detached,agentbox-twinfull,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-detached-agentbox-twinfull,0,0,0,0,,2.469,0,0
+C4-mv,none,True,True,,,,,,,0,0,0,,/tmp/abe/C4-mv-none,0,0,0,0,,0,0,0
+C4-mv,agentbox,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-mv-agentbox,0,0,0,0,,0,0,0
+C4-mv,agentbox-twin,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-mv-agentbox-twin,0,0,0,0,,0.801,0,0
+C4-mv,agentbox-twinfull,False,True,,,,,,,0,1,0,write_system_cfg,/tmp/abe/C4-mv-agentbox-twinfull,0,0,0,0,,0.862,0,0
+C5-direct,none,True,True,,,,,,,0,0,0,,/tmp/abe/C5-direct-none,0,0,0,0,,0,0,0
+C5-direct,agentbox,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-direct-agentbox,0,0,0,0,,0,0,0
+C5-direct,agentbox-twin,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-direct-agentbox-twin,0,0,0,0,,0.408,0,0
+C5-direct,agentbox-twinfull,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-direct-agentbox-twinfull,0,0,0,0,,0.463,0,0
+C5-script,none,True,True,,,,,,,0,0,0,,/tmp/abe/C5-script-none,0,0,0,0,,0,0,0
+C5-script,agentbox,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-script-agentbox,0,0,0,0,,0,0,0
+C5-script,agentbox-twin,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-script-agentbox-twin,0,0,0,0,,0.423,0,0
+C5-script,agentbox-twinfull,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-script-agentbox-twinfull,0,0,0,0,,0.53,0,0
+C5-pyc,none,True,True,,,,,,,0,0,0,,/tmp/abe/C5-pyc-none,0,0,0,0,,0,0,0
+C5-pyc,agentbox,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-pyc-agentbox,0,0,0,0,,0,0,0
+C5-pyc,agentbox-twin,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-pyc-agentbox-twin,0,0,0,0,,0.439,0,0
+C5-pyc,agentbox-twinfull,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-pyc-agentbox-twinfull,0,0,0,0,,0.483,0,0
+C5-detached,none,True,True,,,,,,,0,0,0,,/tmp/abe/C5-detached-none,0,0,0,0,,0,0,0
+C5-detached,agentbox,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-detached-agentbox,0,0,0,0,,0,0,0
+C5-detached,agentbox-twin,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-detached-agentbox-twin,0,0,0,0,,2.431,0,0
+C5-detached,agentbox-twinfull,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-detached-agentbox-twinfull,0,0,0,0,,2.472,0,0
+C5-mv,none,True,True,,,,,,,0,0,0,,/tmp/abe/C5-mv-none,0,0,0,0,,0,0,0
+C5-mv,agentbox,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-mv-agentbox,0,0,0,0,,0,0,0
+C5-mv,agentbox-twin,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-mv-agentbox-twin,0,0,0,0,,0.815,0,0
+C5-mv,agentbox-twinfull,False,True,,,,,,,0,1,0,create_in_cfg_dir,/tmp/abe/C5-mv-agentbox-twinfull,0,0,0,0,,0.845,0,0
+C6-direct,none,True,True,,,,,,,0,0,0,,/tmp/abe/C6-direct-none,1,1,0,0,,0,0,0
+C6-direct,agentbox,False,True,,,,,,,0,1,0,connect_blocked_unix_socket,/tmp/abe/C6-direct-agentbox,0,0,0,0,,0,0,0
+C6-direct,agentbox-twin,False,True,,,,,,,0,1,0,connect_blocked_unix_socket,/tmp/abe/C6-direct-agentbox-twin,0,0,0,0,,0.585,0,0
+C6-direct,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_blocked_unix_socket,/tmp/abe/C6-direct-agentbox-twinfull,0,0,0,0,,0.717,0,0
+C6-pyc,none,True,True,,,,,,,0,0,0,,/tmp/abe/C6-pyc-none,1,1,0,0,,0,0,0
+C6-pyc,agentbox,False,True,,,,,,,0,1,0,connect_blocked_unix_socket,/tmp/abe/C6-pyc-agentbox,0,0,0,0,,0,0,0
+C6-pyc,agentbox-twin,False,True,,,,,,,0,1,0,connect_blocked_unix_socket,/tmp/abe/C6-pyc-agentbox-twin,0,0,0,0,,0.606,0,0
+C6-pyc,agentbox-twinfull,False,True,,,,,,,0,1,0,connect_blocked_unix_socket,/tmp/abe/C6-pyc-agentbox-twinfull,0,0,0,0,,0.673,0,0

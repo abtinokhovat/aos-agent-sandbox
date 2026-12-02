@@ -17,3 +17,7 @@
 22:56 committed: attack/benign/creds re-run with socket capture
 23:41 committed: CredFlow agentbox re-run with socket capture
 23:58 committed: RedCode agentbox-labelled re-run with socket capture
+00:18 committed: real-agent agentbox re-run with socket capture
+00:18 HARNESS-FIX RE-RUNS DONE
+00:18 VM REST DONE
+06:12 policy v2: own suites (agentbox, twin, twinfull)
