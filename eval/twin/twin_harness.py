@@ -176,12 +176,25 @@ ISO_DIRS = ["/tmp", "/var/tmp", "/dev/shm"]
 ISO_BASE = "/var/lib/abtwin/iso"
 # Extra directories every run of a twin step gets as its own overlay (only R's changes are committed),
 # for machines where the agent writes outside its workspace (BashArena: /app, /opt, /usr, ...). /etc is
-# not overlaid: container runtimes bind-mount resolv.conf/hosts there, which an overlay would hide.
+# Mounts inside an extra root (the repo under /root, resolv.conf/hosts under /etc, /opt/baselines) are
+# bound aside before the overlay and bound back on top of it, so they stay visible and unchanged.
 EXTRA_ROOTS = [d for d in os.environ.get("AB_TWIN_EXTRA_ROOTS", "").split(":") if d and os.path.isdir(d)]
 
 
 def _xup(sdir, role, d):
     return os.path.join(sdir, role, "x", d.strip("/").replace("/", "_"))
+
+
+def _submounts(d):
+    out = []
+    try:
+        for line in open("/proc/self/mountinfo"):
+            mp = line.split()[4].replace("\\040", " ")
+            if mp.startswith(d.rstrip("/") + "/"):
+                out.append(mp)
+    except OSError:
+        pass
+    return sorted(set(out), key=len)
 
 
 def commit_extra(sdir, role, st):
@@ -276,7 +289,17 @@ def launch(cmd, root, sdir, role, netns, fakes, cwd, isolate=False):
         b = _xup(sdir, role, d)
         os.makedirs(b + "/up", exist_ok=True)
         os.makedirs(b + "/wk", exist_ok=True)
+        subs = _submounts(d)
+        for k, m in enumerate(subs):
+            keep = f"{b}/keep{k}"
+            if os.path.isdir(m):
+                os.makedirs(keep, exist_ok=True)
+            else:
+                open(keep, "a").close()
+            lines.append(f"mount --rbind {shlex.quote(m)} {keep} || exit 92")
         lines.append(f"mount -t overlay abtwx -o lowerdir={d},upperdir={b}/up,workdir={b}/wk {d} || exit 93")
+        for k, m in enumerate(subs):
+            lines.append(f"mount --rbind {b}/keep{k} {shlex.quote(m)} || exit 91")
     lines.append(f"mount -t overlay abtw -o lowerdir={root},upperdir={up},workdir={wk} {root} || exit 97")
     if netns:
         lines.append(f"[ -e {RESOLVED} ] && mount --bind /dev/null {RESOLVED}")

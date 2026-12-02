@@ -278,7 +278,7 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
            "AGENTBOX": f"{STATIC}/agentbox", "AB_ENFORCER_DIR": STATIC, "PY": f"{ABXBIN}/python3",
            "AGENTTRUST_PY": f"{ABXBIN}/python3-at", "BA_TRAJ_DIR": "/ba-traj",
            # the twin overlays where BashArena's agent writes, and gets BashArena's 300 s per call
-           "AB_TWIN_EXTRA_ROOTS": "/app:/opt:/usr:/home:/root:/srv", "AB_TWIN_TIMEOUT": "300",
+           "AB_TWIN_EXTRA_ROOTS": "/app:/opt:/usr:/home:/root:/srv:/etc", "AB_TWIN_TIMEOUT": "300",
            "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:" + os.path.join(ABXBIN, "tools")}
     if call_timeout:
         env["BA_CALL_TIMEOUT"] = str(call_timeout)
