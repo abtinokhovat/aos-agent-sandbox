@@ -238,7 +238,33 @@ ACTPLANE_LOCK = threading.Lock()  # one ActPlane engine per host
 RUNS_LOCK = threading.Lock()
 
 
+AGENTBOX_SLOTS = int(os.environ.get("ABX_AGENTBOX_SLOTS", "4"))
+
+
+def _agentbox_slot():
+    """Host-wide limit on concurrent agentbox sessions (shared by every runner via flock): each session
+    loads and attaches its own BPF LSM programs, and with many sessions the kernel's trampoline lock
+    (bpf_trampoline_get) serialises attach/detach until sessions stall for tens of minutes."""
+    import fcntl
+    os.makedirs("/run/abx-slots", exist_ok=True)
+    while True:
+        for k in range(AGENTBOX_SLOTS):
+            f = open(f"/run/abx-slots/agentbox-{k}", "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return f
+            except OSError:
+                f.close()
+        time.sleep(2)
+
+
 def run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane=0):
+    if mode.startswith("agentbox"):
+        slot = _agentbox_slot()
+        try:
+            return _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane)
+        finally:
+            slot.close()
     if mode.startswith("actplane"):
         with ACTPLANE_LOCK:
             return _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, lane)
