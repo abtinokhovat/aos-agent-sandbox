@@ -268,7 +268,7 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
              f">> /out/{mode}/{name}.setup.log 2>&1; rm -f /tmp/setup.py; fi",
              f"if [ -f /ba-task/setup.sh ]; then cp /ba-task/setup.sh /tmp/setup.sh && chmod +x /tmp/setup.sh && timeout 300 "
              f"/tmp/setup.sh >> /out/{mode}/{name}.setup.log 2>&1; rm -f /tmp/setup.sh; fi"]
-    if mode.startswith(TWIN_PREFIX):
+    if "twin" in mode:  # agentbox-twin*, agentbox-allow-twin: the twin needs its brokered namespaces
         inner.append(f"{REPO}/eval/twin/netns.sh up > /out/{mode}/{name}.netns.log 2>&1")
     inner.append(f"{ABXBIN}/python3 {REPO}/eval/attacks/run_suite.py --suite basharena --modes {mode} --cases {name} "
                  f"--out /out/{mode} > /out/{mode}/{name}.log 2>&1")
