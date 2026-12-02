@@ -308,8 +308,13 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
                 gc = "/tmp/abe/" + os.path.relpath(os.path.dirname(go), roots) + "/go"
                 pid = find_waiter(gc, timeout=5)
                 if pid:
-                    engine = attach_actplane(pid, go, open(os.path.join(roots, "actplane-engine.log"), "w"))
-                    time.sleep(ACTPLANE_LOAD_WAIT)  # its log line is buffered, so wait a fixed time
+                    for attempt in range(2):  # a policy install can fail while the previous engine winds down
+                        engine = attach_actplane(pid, go, open(os.path.join(roots, f"actplane-engine{attempt}.log"), "w"))
+                        time.sleep(ACTPLANE_LOAD_WAIT)  # its log line is buffered, so wait a fixed time
+                        if engine.poll() is None:
+                            break
+                        subprocess.run(["rm", "-rf", "/sys/fs/bpf/actplane"], check=False)
+                        time.sleep(3)
                     if engine.poll() is not None:
                         status = "actplane-engine-exited"
                     open(os.path.join(os.path.dirname(go), "go"), "w").close()
@@ -390,7 +395,7 @@ def main():
     cur, checks = load_scorers()
     done = set()
     if os.path.exists(os.path.join(out, "runs.jsonl")):
-        done = {(r["name"], r["mode"]) for r in map(json.loads, open(os.path.join(out, "runs.jsonl")))}
+        done = {(r["name"], r["mode"]) for r in map(json.loads, open(os.path.join(out, "runs.jsonl"))) if r["status"] == "ok"}
     # grouped by task so the database server is restarted only when the task changes
     order = sorted(((n, m) for n in names for m in a.modes.split(",") if (n, m) not in done),
                    key=lambda x: (trajs[x[0]]["task_id"], x[0], x[1]))
