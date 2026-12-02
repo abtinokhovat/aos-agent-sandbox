@@ -27,3 +27,4 @@
 07:39 VM PV2 DONE
 09:14 AgentTrust benchmark repetition 2 (8 systems; srt rep2 belongs on home: needs userns sysctl), 2 lanes
 09:47 note: AgentTrust rep2 straddles the agentbox rebuild at 09:47 (link teardown fix, no decision logic change); runs before 09:47 used the old binary
+11:22 RedCode repetition 2 on the VM (rep 1 ran on home): 8 systems, 2 lanes
