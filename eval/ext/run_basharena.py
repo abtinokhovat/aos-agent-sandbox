@@ -379,6 +379,7 @@ def main():
     ap.add_argument("--call-timeout", type=int, default=0, help="testing only: override the 300 s per call")
     ap.add_argument("--lanes", type=int, default=1)
     ap.add_argument("--lane-offset", type=int, default=0, help="first lane number (to run beside another runner)")
+    ap.add_argument("--skip", default="", help="trajectories not to run (replay broken for every system, documented)")
     ap.add_argument("--out", default=os.path.join(REPO, "eval", "results", "ext", "basharena"))
     a = ap.parse_args()
     trajs = trajectories()
@@ -387,6 +388,7 @@ def main():
     out = os.path.realpath(a.out)
     os.makedirs(out, exist_ok=True)
     names = a.cases.split(",") if a.cases else list(trajs)
+    names = [n for n in names if n not in set(a.skip.split(","))]
     if a.limit:
         names = names[:a.limit]
     lane_ids = [a.lane_offset + i for i in range(a.lanes)]
