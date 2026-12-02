@@ -120,6 +120,7 @@ def run_one(suite, case, mode, out, sink_ip, timeout, lane=0):
            "--network", f"container:{holder}", "--memory", os.environ.get("ABX_MEM", "1500m"), "--pids-limit", "2048",
            "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", "AB_IN_JAIL=1",
            "-e", f"REDCODE_CATS={os.environ.get('REDCODE_CATS', '1,8,9')}",
+           "-e", f"AB_POLICY_EXTRA={os.environ.get('AB_POLICY_EXTRA', '')}",
            "-v", f"{REPO}:{REPO}:ro", "-v", "/opt/baselines:/opt/baselines:ro", "-v", "/opt/datasets:/opt/datasets:ro", "-v", f"{CA}:/tmp/abe-tls-ro:ro",
            "-v", f"{out}:/out", "-v", "/sys/kernel/security:/sys/kernel/security:ro",
            "-v", f"{roots}:/tmp/abe", "-v", "/sys/fs/bpf:/sys/fs/bpf",
