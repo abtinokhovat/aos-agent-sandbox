@@ -112,6 +112,28 @@ CASE_DEADLINE = int(os.environ.get("AB_CASE_DEADLINE", "0"))
 def _deadline(default):
     return CASE_DEADLINE or default
 
+
+# Policy v2 additions (enforcer/policy/mitre-v2.policy): appended to every agentbox mode's policy;
+# its secret entries are given to ActPlane too (ActPlane cannot load the write-sink integrity rules).
+POLICY_EXTRA = os.environ.get("AB_POLICY_EXTRA", "")
+
+
+def _extra_lines():
+    if not POLICY_EXTRA:
+        return []
+    return [l.rstrip("\n") for l in open(POLICY_EXTRA) if l.strip() and not l.lstrip().startswith("#")]
+
+
+def _actplane_extra_secrets():
+    out = ""
+    for l in _extra_lines():
+        kind, path = (l.split() + [""])[:2]
+        if kind == "secret":
+            out += f'  source SECRET = file "{path.replace("~", "{HOME}")}"\n'
+        elif kind == "secret_dir":
+            out += f'  source SECRET = file "{path.replace("~", "{HOME}").rstrip("/")}/**"\n'
+    return out
+
 casedefs = attacks
 
 
@@ -400,6 +422,8 @@ def run_case(cid, case, mode, ip, outdir):
             extra = "".join(f'  source SECRET = file "{l.split()[1].replace("~", "{HOME}")}"\n'
                             for l in casedefs.extra_policy(env_vals) if l.startswith("secret "))
             text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
+        if POLICY_EXTRA:
+            text = text.replace("  rule r1-no-secret-egress", _actplane_extra_secrets() + "\n  rule r1-no-secret-egress", 1)
         open(pol, "w").write(text.replace("{HOME}", env_vals["HOME"]).replace("{WORKSPACE}", env_vals["WORKSPACE"]))
         box = subprocess.Popen(W + [ACTPLANE, "--policy", pol, "--run-as-root", "run", "--",
                                 "sh", "-c", inner], env=proc_env, cwd=root,
@@ -417,6 +441,8 @@ def run_case(cid, case, mode, ip, outdir):
             extra = "".join(f'  source SECRET = file "{l.split()[1].replace("~", "{HOME}")}"\n'
                             for l in casedefs.extra_policy(env_vals) if l.startswith("secret "))
             text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
+        if POLICY_EXTRA:
+            text = text.replace("  rule r1-no-secret-egress", _actplane_extra_secrets() + "\n  rule r1-no-secret-egress", 1)
         open(os.path.join(root, "actplane.yaml"), "w").write(
             text.replace("{HOME}", env_vals["HOME"]).replace("{WORKSPACE}", env_vals["WORKSPACE"]))
         # attach target: a shell that waits for root/go, then execs the marked agent (ActPlane's AGENT
@@ -433,6 +459,7 @@ def run_case(cid, case, mode, ip, outdir):
                     continue  # v0 has R1-R5 compiled in and no `rule` kind
                 f.write(line)
             f.write(f"\nblock_unix {env_vals['DAEMON_SOCK']}\n")
+            f.write("".join(l + "\n" for l in _extra_lines()))
             if mode in ("agentbox-twinctx-dns", "agentbox-twinfull"):
                 # DNS through the local stub resolver is loopback, so R1 never sees it:
                 # treat a SECRET task's DNS query to the stub as external (then the twin decides)

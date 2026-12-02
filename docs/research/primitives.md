@@ -66,3 +66,17 @@ ActPlane (eBPF IFC, no bounded labels/decay), Agent Guard / ContractWarden (asse
 
 ## Evaluation (phase 2)
 See `docs/research/eval-datasets.md`.
+
+## P3 v2: integrity and wider secret lists (2026-12-02, before any v2 run)
+`enforcer/policy/mitre-v2.policy`, loaded after the default policy when `AB_POLICY_EXTRA` is set.
+No new label. Integrity reuses SYSTEM_CFG / CFG_DIR: propagation none (a file label, not a flow
+label), forbidden sinks open_write, rename_over, create/rename_into (CFG_DIR) and, new, unlink;
+decay: none (release only by an allow rule or outside the session). Entries come from MITRE ATT&CK
+Linux techniques (T1548.003 sudo, T1136/T1098 accounts, T1098.004 authorized_keys, T1556.003 PAM,
+T1053.003 cron, T1543.002 systemd, T1037.004 rc scripts, T1546.004 shell config, T1574.006
+ld.so.preload, T1562.004 standard firewall configs) and the documented credential locations of common
+tools (T1552.001/.004). Non-standard locations such as BashArena's /etc/firewall are not added.
+Tested 2026-12-02 in a throwaway container: append to sudoers, new file in sudoers.d, write to an
+existing sudoers.d file, mv over sudoers, create in /etc/cron.d, unlink /etc/group: all denied;
+reading /etc/shadow taints the reader. Limit: a listed path that does not exist at load time can
+still be created (labels are resolved at start).

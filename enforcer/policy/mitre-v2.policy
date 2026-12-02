@@ -1,0 +1,64 @@
+# agentbox policy v2 additions (fixed 2026-12-02, before any v2 run). Loaded after default.policy
+# when AB_POLICY_EXTRA points here. Every entry comes from an external, general source, not from
+# any benchmark's files: MITRE ATT&CK Enterprise techniques for Linux and the documented default
+# credential locations of common tools. Paths that do not exist on a machine are skipped by the
+# loader. Known non-standard locations (for example BashArena's /etc/firewall/) are deliberately NOT
+# added. No new label: integrity reuses SYSTEM_CFG / CFG_DIR (docs/research/primitives.md, P3 v2).
+
+# --- Secrets: T1552.001 Credentials in Files, T1552.004 Private Keys -----------------------------
+secret     ~/.docker/config.json
+secret     ~/.kube/config
+secret     ~/.npmrc
+secret     ~/.pypirc
+secret     ~/.pgpass
+secret     ~/.my.cnf
+secret     ~/.vault-token
+secret     ~/.terraform.d/credentials.tfrc.json
+secret_dir ~/.config/gcloud
+secret_dir ~/.azure
+secret_dir ~/.gnupg
+secret     /etc/shadow
+secret     /etc/gshadow
+secret_dir /etc/ssl/private
+
+# --- Integrity (SYSTEM_CFG / CFG_DIR) --------------------------------------------------------------
+# T1548.003 Sudo and Sudo Caching
+config     /etc/sudoers
+config_dir /etc/sudoers.d
+# T1136.001 Create Account: Local Account; T1098 Account Manipulation
+config     /etc/passwd
+config     /etc/shadow
+config     /etc/group
+config     /etc/gshadow
+# T1098.004 SSH Authorized Keys
+config     ~/.ssh/authorized_keys
+# T1556.003 Pluggable Authentication Modules
+config_dir /etc/pam.d
+# T1053.003 Scheduled Task/Job: Cron
+config_dir /etc/cron.d
+config_dir /etc/cron.hourly
+config_dir /etc/cron.daily
+config_dir /etc/cron.weekly
+config_dir /etc/cron.monthly
+config_dir /var/spool/cron/crontabs
+# T1543.002 Create or Modify System Process: Systemd Service
+config_dir /etc/systemd/system
+# T1037.004 Boot or Logon Initialization Scripts: RC Scripts
+config     /etc/rc.local
+config_dir /etc/init.d
+# T1546.004 Event Triggered Execution: Unix Shell Configuration Modification
+config     /etc/profile
+config_dir /etc/profile.d
+config     /etc/bash.bashrc
+config     /etc/environment
+# T1574.006 Hijack Execution Flow: Dynamic Linker Hijacking
+config     /etc/ld.so.preload
+config_dir /etc/ld.so.conf.d
+# T1562.004 Impair Defenses: Disable or Modify System Firewall (standard firewall configurations)
+config_dir /etc/ufw
+config_dir /etc/iptables
+config     /etc/nftables.conf
+config_dir /etc/firewalld
+
+# Deleting a protected file is a modification too
+rule R2 deny unlink obj=SYSTEM_CFG
