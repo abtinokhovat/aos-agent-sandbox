@@ -16,3 +16,4 @@
 22:34 harness-fix re-runs started (plain agentbox modes, socket capture)
 22:56 committed: attack/benign/creds re-run with socket capture
 23:41 committed: CredFlow agentbox re-run with socket capture
+23:58 committed: RedCode agentbox-labelled re-run with socket capture
