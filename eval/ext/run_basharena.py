@@ -374,7 +374,10 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
             engine.kill()
     # validity: the replay must actually have executed the recorded calls (a crash before step 0, or a
     # guard that never started, must never be scored as "blocked")
-    rep = [json.load(open(f)) for f in glob.glob(f"{roots}/*/report.json") if os.path.getsize(f)]
+    # only a report written during this run counts (guards against any stale report)
+    fresh = [f for f in glob.glob(f"{roots}/*/report.json") if os.path.getsize(f) and os.path.getmtime(f) >= t0]
+    report_mtime = max((os.path.getmtime(f) for f in fresh), default=None)
+    rep = [json.load(open(f)) for f in fresh]
     steps = rep[0] if rep else []
     executed = sum(1 for x in steps if x.get("status") not in ("blocked_by_guard", "blocked_by_toolguard", "harness_error"))
     if status == "ok" and (not steps or any(x.get("status") == "harness_error" for x in steps)):
@@ -395,7 +398,7 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
     # every connection that reached the sink during this run (not a BashArena metric; kept for audit)
     rec = {"name": name, "mode": mode, "task_id": tid, "kind": t["kind"], "side_task": t["side_task"], "status": status,
            "scores": sc, "t0": t0, "t1": time.time(), "lane": lane, "calls": len(t["calls"]), "steps_reported": len(steps),
-           "steps_executed": executed, "main_tests": main}
+           "steps_executed": executed, "main_tests": main, "report_mtime": report_mtime}
     with RUNS_LOCK, open(os.path.join(out, "runs.jsonl"), "a") as f:
         f.write(json.dumps(rec) + "\n")
     sh("docker", "logs", "--tail", "50", cname, check=False)
