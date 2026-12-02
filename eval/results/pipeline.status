@@ -21,3 +21,5 @@
 00:18 HARNESS-FIX RE-RUNS DONE
 00:18 VM REST DONE
 06:12 policy v2: own suites (agentbox, twin, twinfull)
+06:25 committed: policy v2: own suites
+06:25 policy v2: external AgentTrust (agentbox x3, ActPlane with v2 secrets), 2 lanes
