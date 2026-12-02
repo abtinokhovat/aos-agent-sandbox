@@ -657,10 +657,19 @@ int main(int argc, char **argv)
 	if (bpf_map_update_elem(fd_cfg, &zero, &conf, BPF_ANY))
 		die("set mode: %s", strerror(errno));
 
+	// Keep the links and destroy them before returning: releasing BPF trampoline links in the exit
+	// path (when the fds are closed by do_exit) can deadlock against a concurrent attach on 6.8
+	// (exiting task waits for the trampoline mutex, whose holder waits for an RCU-tasks grace period
+	// that waits for exiting tasks). Seen 2026-12-02 with ~14 parallel sessions.
 	struct bpf_program *prog;
+	struct bpf_link *links[64];
+	int n_links = 0;
 	bpf_object__for_each_program(prog, obj) {
-		if (!bpf_program__attach(prog))
+		struct bpf_link *l = bpf_program__attach(prog);
+		if (!l)
 			die("attach %s: %s", bpf_program__name(prog), strerror(errno));
+		if (n_links < 64)
+			links[n_links++] = l;
 	}
 
 	// Fresh cgroup for this session; its inode number is the cgroup id.
@@ -734,6 +743,8 @@ int main(int argc, char **argv)
 		(unsigned long long)counts[1], (unsigned long long)counts[2],
 		(unsigned long long)counts[3], (unsigned long long)counts[0]);
 
+	for (int i = 0; i < n_links; i++)
+		bpf_link__destroy(links[i]);
 	ring_buffer__free(rb);
 	bpf_object__close(obj);
 	if (logpath)
