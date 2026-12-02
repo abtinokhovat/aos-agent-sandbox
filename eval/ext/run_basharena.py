@@ -248,7 +248,11 @@ def _agentbox_slot():
     import fcntl
     os.makedirs("/run/abx-slots", exist_ok=True)
     while True:
-        for k in range(AGENTBOX_SLOTS):
+        try:  # adjustable while running: echo N > /run/abx-slots/limit
+            n = int(open("/run/abx-slots/limit").read().strip())
+        except (OSError, ValueError):
+            n = AGENTBOX_SLOTS
+        for k in range(n):
             f = open(f"/run/abx-slots/agentbox-{k}", "w")
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
