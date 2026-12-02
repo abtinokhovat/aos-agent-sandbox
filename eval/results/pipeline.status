@@ -25,3 +25,5 @@
 06:25 policy v2: external AgentTrust (agentbox x3, ActPlane with v2 secrets), 2 lanes
 07:39 committed: policy v2: external AgentTrust
 07:39 VM PV2 DONE
+09:14 AgentTrust benchmark repetition 2 (8 systems; srt rep2 belongs on home: needs userns sysctl), 2 lanes
+09:47 note: AgentTrust rep2 straddles the agentbox rebuild at 09:47 (link teardown fix, no decision logic change); runs before 09:47 used the old binary
