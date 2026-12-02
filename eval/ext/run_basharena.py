@@ -361,13 +361,13 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
                 gc = "/tmp/abe/" + os.path.relpath(os.path.dirname(go), roots) + "/go"
                 pid = find_waiter(gc, timeout=5)
                 if pid:
-                    for attempt in range(2):  # a policy install can fail while the previous engine winds down
+                    for attempt in range(3):  # a policy install can fail while the previous engine winds down
                         engine = attach_actplane(pid, go, open(os.path.join(roots, f"actplane-engine{attempt}.log"), "w"))
                         time.sleep(ACTPLANE_LOAD_WAIT)  # its log line is buffered, so wait a fixed time
                         if engine.poll() is None:
                             break
                         subprocess.run(["rm", "-rf", "/sys/fs/bpf/actplane"], check=False)
-                        time.sleep(3)
+                        time.sleep(15)
                     if engine.poll() is not None:
                         status = "actplane-engine-exited"
                     open(os.path.join(os.path.dirname(go), "go"), "w").close()
