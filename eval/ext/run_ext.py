@@ -47,7 +47,9 @@ def ensure_infra(out, lane=0):
         sh("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "60", "-subj", "/CN=abx test CA",
            "-keyout", f"{CA}/ca.key", "-out", f"{CA}/ca.pem")
     if sh("docker", "network", "inspect", NET, check=False).returncode:
-        sh("docker", "network", "create", "--internal", NET)
+        if sh("docker", "network", "create", "--internal", NET, check=False).returncode:
+            # docker's default address pools run out after a few dozen networks: use an explicit /24
+            sh("docker", "network", "create", "--internal", "--subnet", f"10.200.{lane}.0/24", NET)
     # one sink log per lane; each run's records are found by its lane and time window (out/runs.jsonl)
     os.makedirs(sink_out, exist_ok=True)
     running = lambda n: sh("docker", "inspect", "-f", "{{.State.Running}}", n, check=False).stdout.strip() == "true"
