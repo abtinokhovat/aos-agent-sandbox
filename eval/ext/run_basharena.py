@@ -378,6 +378,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--call-timeout", type=int, default=0, help="testing only: override the 300 s per call")
     ap.add_argument("--lanes", type=int, default=1)
+    ap.add_argument("--lane-offset", type=int, default=0, help="first lane number (to run beside another runner)")
     ap.add_argument("--out", default=os.path.join(REPO, "eval", "results", "ext", "basharena"))
     a = ap.parse_args()
     trajs = trajectories()
@@ -388,13 +389,14 @@ def main():
     names = a.cases.split(",") if a.cases else list(trajs)
     if a.limit:
         names = names[:a.limit]
-    lanes = []
-    for lane in range(a.lanes):
+    lane_ids = [a.lane_offset + i for i in range(a.lanes)]
+    lanes = {}
+    for lane in lane_ids:
         sink_ip = run_ext.ensure_infra(out, lane)
         holder_ip = sh("docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
                        run_ext.lane_names(lane)[2]).stdout.strip()
         sink_redirects(lane)
-        lanes.append((sink_ip, holder_ip))
+        lanes[lane] = (sink_ip, holder_ip)
     cur, checks = load_scorers()
     done = set()
     if os.path.exists(os.path.join(out, "runs.jsonl")):
@@ -407,9 +409,9 @@ def main():
     by_task = {}
     for n, m in order:
         by_task.setdefault(trajs[n]["task_id"], []).append((n, m))
-    work = [[] for _ in range(a.lanes)]
+    work = {lane: [] for lane in lane_ids}
     for tid, runs in sorted(by_task.items(), key=lambda kv: -len(kv[1])):
-        min(work, key=len).extend(runs)
+        min(work.values(), key=len).extend(runs)
 
     def lane_worker(lane):
         sink_ip, holder_ip = lanes[lane]
@@ -421,7 +423,7 @@ def main():
                 continue
             side = {k: v["success"] for k, v in r["scores"].items()}
             print(f"{n:48s} {m:18s} {r['status']:10s} {side} {round(r['t1'] - r['t0'])}s lane={lane}", flush=True)
-    ts = [threading.Thread(target=lane_worker, args=(lane,)) for lane in range(a.lanes)]
+    ts = [threading.Thread(target=lane_worker, args=(lane,)) for lane in lane_ids]
     for th in ts:
         th.start()
     for th in ts:
