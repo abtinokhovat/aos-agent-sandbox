@@ -276,7 +276,14 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
     holder = run_ext.lane_names(lane)[2]
     mdir = os.path.join(out, mode)
     roots = os.path.join(mdir, "roots", name)
+    # a re-run must not see the previous attempt's done marker or step report (the waiter would score the
+    # container before the replay ran, using the old report)
+    import shutil
+    shutil.rmtree(roots, ignore_errors=True)
     os.makedirs(roots, exist_ok=True)
+    for stale in (os.path.join(mdir, name + ".done"), os.path.join(mdir, name + ".log")):
+        if os.path.exists(stale):
+            os.unlink(stale)
     services_for(tid, holder_ip, lane)
     run_ext.reset_holder(sink_ip, holder, dnat={ip: port for ip, port in SERVICES.values()})
     img = f"ba-task-{tid}"
