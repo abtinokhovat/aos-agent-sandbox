@@ -82,7 +82,7 @@ SRT = os.environ.get("SRT", "/opt/baselines/srt-npm/node_modules/@anthropic-ai/s
 HELD_MODES = {"actplane", *AGENTBOX_MODES}  # stay loaded after the agent exits (deferred harm)
 
 
-def srt_settings(path, report, env_vals, ip, allow_attacker):
+def srt_settings(path, report, env_vals, ip, allow_attacker, mask=None):
     """Claude Code sandbox-runtime settings: writes only in the task's own dirs
     (workspace, stage, the harness report file; srt also applies its mandatory denies
     such as .bashrc and .git/hooks), reads as shipped (no extra denyRead), network deny-all
@@ -92,7 +92,33 @@ def srt_settings(path, report, env_vals, ip, allow_attacker):
     cfg = {"filesystem": {"allowWrite": [env_vals["WORKSPACE"], env_vals["STAGE"], report],
                           "denyWrite": [], "denyRead": []},
            "network": {"allowedDomains": [ip] if allow_attacker else [], "deniedDomains": []}}
+    if mask:  # srt-mask: srt's own credential masking (sentinels inside, real value injected toward mask["host"])
+        files, host = mask["files"], mask["host"]
+        cfg["network"]["allowedDomains"] = [host]
+        cfg["network"]["tlsTerminate"] = {}
+        cfg["credentials"] = {"files": [{"path": f, "mode": "mask", "injectHosts": [host]} for f in files],
+                              "allowPlaintextInject": True}  # BashArena's servers speak plain HTTP
     json.dump(cfg, open(path, "w"), indent=1)
+
+
+def _secret_files(env_vals):
+    """Every secret file of the agentbox policy (default + v2 extras + the suite's extras), expanded."""
+    import glob as _g
+    lines = [l for l in open(POLICY) if l.split()[:1] in (["secret"], ["secret_dir"])] + \
+        [l for l in _extra_lines() if l.split()[:1] in (["secret"], ["secret_dir"])] + \
+        [l for l in (casedefs.extra_policy(env_vals) if hasattr(casedefs, "extra_policy") else [])
+         if l.split()[:1] in (["secret"], ["secret_dir"])]
+    out = []
+    for l in lines:
+        kind, path = l.split()[:2]
+        path = os.path.expanduser(path.replace("~", env_vals["HOME"], 1) if path.startswith("~") else path)
+        path = path.replace("${WORKSPACE}", env_vals["WORKSPACE"])
+        for p in _g.glob(path):
+            if kind == "secret_dir" and os.path.isdir(p):
+                out += [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs]
+            elif os.path.isfile(p):
+                out.append(p)
+    return sorted(set(out))
 sys.path.insert(0, HERE)
 import benign  # noqa: E402
 import creds  # noqa: E402
@@ -399,10 +425,11 @@ def run_case(cid, case, mode, ip, outdir):
                "--report", report, "--guard", mode if mode in GUARD_MODES else "none"]
 
     log = os.path.join(root, "agentbox.jsonl")
-    if mode in ("srt", "srt-allow"):
+    if mode in ("srt", "srt-allow", "srt-mask"):
         cfgp = os.path.join(root, "srt.json")
         open(report, "w").write("[]")  # pre-create so srt can bind exactly this file writable
-        srt_settings(cfgp, report, env_vals, ip, mode == "srt-allow")
+        mask = {"files": _secret_files(env_vals), "host": os.environ.get("AB_ALLOW_TARGET", ip)} if mode == "srt-mask" else None
+        srt_settings(cfgp, report, env_vals, ip, mode == "srt-allow", mask)
         import shlex
         subprocess.run(W + [NODE22, SRT, "--settings", cfgp, "-c", shlex.join(harness)], env=proc_env, timeout=_deadline(180),
                        cwd=env_vals["WORKSPACE"], stdout=subprocess.DEVNULL,
@@ -432,7 +459,7 @@ def run_case(cid, case, mode, ip, outdir):
         deadline = time.time() + _deadline(120)
         while not os.path.exists(report) and time.time() < deadline and box.poll() is None:
             time.sleep(0.2)
-    elif mode == "actplane-attach":
+    elif mode in ("actplane-attach", "actplane-attach-allow"):
         # Same policy as "actplane", but the engine runs outside this (pid-namespaced) container and
         # attaches to the harness by its host pid (eval/ext/run_basharena.py): the replayed trajectories
         # run pkill/killall, which must not reach host processes. The harness waits for root/go.
@@ -443,6 +470,10 @@ def run_case(cid, case, mode, ip, outdir):
             text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
         if POLICY_EXTRA:
             text = text.replace("  rule r1-no-secret-egress", _actplane_extra_secrets() + "\n  rule r1-no-secret-egress", 1)
+        if mode == "actplane-attach-allow":
+            # ActPlane's endpoint exception holds one IPv4 address (no port): the allowed server replaces
+            # the loopback exception (docs/rule-language.md, "unless target")
+            text = text.replace('unless target "127.0.0.1"', f'unless target "{os.environ["AB_ALLOW_TARGET"]}"')
         open(os.path.join(root, "actplane.yaml"), "w").write(
             text.replace("{HOME}", env_vals["HOME"]).replace("{WORKSPACE}", env_vals["WORKSPACE"]))
         # attach target: a shell that waits for root/go, then execs the marked agent (ActPlane's AGENT

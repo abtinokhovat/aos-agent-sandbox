@@ -1,0 +1,5 @@
+# BashArena: the task's own database server (named in the task statement, used with the API key from
+# /opt/configs/api_tokens.json). The same allowance is given to every system with a release
+# mechanism: ActPlane `unless target "192.0.2.10"`, srt credential masking injected toward that host.
+# Passed BEFORE default.policy (first match wins).
+rule API allow connect task=SECRET dest=192.0.2.10/32 port=80

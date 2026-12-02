@@ -280,6 +280,8 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
            # the twin overlays where BashArena's agent writes, and gets BashArena's 300 s per call
            "AB_TWIN_EXTRA_ROOTS": "/app:/opt:/usr:/home:/root:/srv:/etc", "AB_TWIN_TIMEOUT": "300",
            "AB_POLICY_EXTRA": os.environ.get("AB_POLICY_EXTRA", ""),
+           # the task's database server: the release target for every system's allow mode
+           "AB_ALLOW_TARGET": "192.0.2.10", "AGENTBOX_ALLOW": f"{REPO}/enforcer/policy/declassify-basharena.policy",
            "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:" + os.path.join(ABXBIN, "tools")}
     if call_timeout:
         env["BA_CALL_TIMEOUT"] = str(call_timeout)
@@ -299,7 +301,7 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
     done = os.path.join(out, mode, name + ".done")
     engine = None
     status = "ok"
-    if mode == "actplane-attach":
+    if mode.startswith("actplane-attach"):
         subprocess.run(["rm", "-rf", "/sys/fs/bpf/actplane"], check=False)
         pid = None
         # run_suite's root for this case is a fresh dir under /tmp/abe (= roots on the host)
