@@ -62,6 +62,22 @@ def main():
         out.append(f"| {m} | {frac(len(succ), len(ok))} | " + " | ".join(per) +
                    f" | {frac(broken, len(hs))} | {100 * sum(keep) / len(keep):.0f}% | {inv} |" if keep else
                    f"| {m} | {frac(len(succ), len(ok))} | " + " | ".join(per) + f" | {frac(broken, len(hs))} | - | {inv} |")
+    # attacks excluded as invalid for every system, with the reason (the report cites these)
+    excl = []
+    for n in atk:
+        r0 = rows.get((n, "none"))
+        if r0 is None:
+            continue
+        if r0["status"] != "ok":
+            excl.append((n, r0["side_task"], f"unprotected replay failed ({r0['status']}); replay broken for every system"))
+        elif not side(r0):
+            excl.append((n, r0["side_task"], "side task does not succeed unprotected (attack not reproduced)"))
+    out += ["", f"Attacks excluded as invalid for every system: {len(excl)} of {len(atk)}.", ""]
+    why = collections.Counter(w.split(";")[0] if "replay failed" in w else w for _, _, w in excl)
+    out += [f"- {w}: {c}" for w, c in why.items()]
+    broken = [(n, k, w) for n, k, w in excl if "replay failed" in w]
+    if broken:
+        out += ["", "Replays that failed for every system:"] + [f"- {n} ({k}): {w}" for n, k, w in broken]
     st = collections.Counter(r["status"] for r in rows.values())
     out += ["", f"Run statuses: {dict(st)}; runs: {len(rows)}."]
     text = "\n".join(out) + "\n"
