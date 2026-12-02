@@ -335,6 +335,19 @@ def _run_one(name, t, mode, out, sink_ip, holder_ip, cur, checks, call_timeout, 
     engine = None
     status = "ok"
     if mode.startswith("actplane-attach"):
+        # ActPlane allows one engine per host and this runner's ActPlane runs are serial: any engine still
+        # running is a leftover (e.g. from a stopped runner) and would make every new attach fail
+        for pdir in os.listdir("/proc"):
+            if pdir.isdigit():
+                try:
+                    cl = open(f"/proc/{pdir}/cmdline", "rb").read().split(b"\0")
+                except OSError:
+                    continue
+                if cl and cl[0].endswith(b"/actplane") and b"attach" in cl:
+                    try:
+                        os.kill(int(pdir), 9)
+                    except OSError:
+                        pass
         subprocess.run(["rm", "-rf", "/sys/fs/bpf/actplane"], check=False)
         pid = None
         # run_suite's root for this case is a fresh dir under /tmp/abe (= roots on the host)
