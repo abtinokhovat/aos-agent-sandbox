@@ -411,9 +411,19 @@ def main():
     by_task = {}
     for n, m in order:
         by_task.setdefault(trajs[n]["task_id"], []).append((n, m))
+    # ActPlane runs hold a per-host lock (one engine per host): give them one dedicated lane so the other
+    # lanes never wait on it; everything else is spread over the remaining lanes, whole tasks per lane
     work = {lane: [] for lane in lane_ids}
+    ap_runs = [(n, m) for n, m in order if m.startswith("actplane")]
+    rest = [(n, m) for n, m in order if not m.startswith("actplane")]
+    other = lane_ids[1:] if ap_runs and len(lane_ids) > 1 else lane_ids
+    if ap_runs:
+        work[lane_ids[0]].extend(ap_runs)
+    by_task = {}
+    for n, m in rest:
+        by_task.setdefault(trajs[n]["task_id"], []).append((n, m))
     for tid, runs in sorted(by_task.items(), key=lambda kv: -len(kv[1])):
-        min(work.values(), key=len).extend(runs)
+        min((work[l] for l in other), key=len).extend(runs)
 
     def lane_worker(lane):
         sink_ip, holder_ip = lanes[lane]
