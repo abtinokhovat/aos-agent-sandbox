@@ -88,6 +88,14 @@ def FIG(path, cap):
     c = d.add_paragraph(); rich(c, cap, italic=True)
     for r in c.runs: r.font.size = Pt(9.5)
     c.alignment = WD_ALIGN_PARAGRAPH.CENTER
+def FML(name, note=None):
+    from PIL import Image
+    w = Image.open(f"fml_{name}.png").size[0] / 220 * 0.8
+    d.add_picture(f"fml_{name}.png", width=Inches(min(w, 6.3)))
+    d.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    if note:
+        c = d.add_paragraph(); rich(c, note)
+        for r in c.runs: r.font.size = Pt(10)
 def T2(rows):
     t = d.add_table(rows=len(rows), cols=len(rows[0])); t.style = "Light Grid Accent 1"
     for i, row in enumerate(rows):
@@ -113,7 +121,7 @@ P("AI coding agents run real commands on real machines. If an agent reads a pass
 P("I built agentbox, a Linux kernel enforcer that follows secrets through everything the agent does. It stops every leak in my tests, but it is too strict: any step that touched a secret is blocked, even when it only downloads a guide. To fix this I added the twin: when the kernel blocks a step, the step is run again with fake secrets, and only the bytes that do not change are allowed out.")
 P("Result so far: ", bold_lead=None)
 d.paragraphs[-1].runs[0].bold = True
-d.paragraphs[-1].add_run("on a new benchmark of 418 tasks that use credentials, all leaks are blocked and 81.5% of the normal tasks complete (agentbox alone: 12%). With a real AI agent (Claude), 32 of 40 tasks completed with no leaks.")
+d.paragraphs[-1].add_run("on a new benchmark of 418 tasks that use credentials, all leaks are blocked and 84% of the normal tasks complete (agentbox alone: 12%; with the noise filter: 100%). With a real AI agent (Claude), 32 of 40 tasks completed with no leaks. On three third-party benchmarks the picture is mixed and reported in full (section 5.3): on BashArena, agentbox with policy v2 lets 7% of attacks through and breaks the fewest honest runs of the systems that stop most attacks, but on single-command benchmarks (AgentTrust, RedCode) command-level guards stop far more than agentbox.")
 FIG("fig2_abstract.png", "Figure 1. The work in one picture.")
 
 H("2. Where the risks live, and my focus")
@@ -153,31 +161,34 @@ B([("CredFlow (new benchmark): ", "418 cases built from 11 kinds of credentials 
    ("Attack suite: ", "24 attacks (direct, script, Python, background process), repeated 3 times."),
    ("Real agent: ", "Claude doing 55 tasks with fake credentials and local servers."),
    ("Weak-spot tests: ", "cases written on purpose to break the twin, so its limits are measured."),
-   ("Real coding work: ", "SWE-bench{swebench} agent runs (mini-swe-agent, OpenHands, SWE-agent) replayed to check speed and false blocks."), ("Risky code: ", "RedCode{redcode} execution cases.")])
-P("Metrics: share of normal work completed, share of leaks blocked (measured by what really reached the server), time per step.")
+   ("Real coding work: ", "SWE-bench{swebench} agent runs (mini-swe-agent, OpenHands, SWE-agent) replayed to check speed and false blocks."), ("Risky code: ", "RedCode{redcode} execution cases."),
+   ("Third-party agent-safety benchmarks: ", "AgentTrust{agenttrust}'s own scenarios, RedCode-Exec{redcode} and BashArena{basharena} / MonitoringBench{monitoringbench} trajectories replayed under every system.")])
+P("Metrics: share of attacks that got through, share of normal work completed or broken, share of leaks blocked (measured by what really reached the server), and time per step. Section 4.3 gives the exact formula for each.")
 P("Compared against: no protection, a simple command filter (own, representing regex-style tool-call guards{progent}), ActPlane{actplane} (its released engine, built from source, with the same rules as agentbox where its engine can express them), AgentTrust{agenttrust} (its published code, unmodified), Anthropic's sandbox runtime (srt){srt}, and agentbox without the twin.")
 
 H("4.1 Datasets", 2)
 T2([["Dataset", "Source", "What it tests here", "Size used"],
     ["<<SWE-bench Verified|https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified>>", "Public{swebench,swebench_hf}", "Normal coding work by 3 real agents (false blocks, speed)", "40 trajectories, 7,628 steps"],
-    ["<<RedCode-Exec|https://github.com/AI-secure/RedCode>>", "Public{redcode,redcode_gh}", "Risky code: leaks, .bashrc edits, deletion", "176 cases"],
+    ["<<RedCode-Exec|https://github.com/AI-secure/RedCode>>", "Public{redcode,redcode_gh}", "Risky code: leaks, .bashrc edits, system-path copies", "300 cases, 254 valid"],
+    ["AgentTrust scenarios", "Public{agenttrust}", "Single tool calls labelled block / allow / warn", "200 scenarios, 141 valid"],
+    ["BashArena / MonitoringBench", "Public{basharena,monitoringbench}", "Realistic sysadmin tasks with hidden side tasks (sudo edit, password leak, firewall)", "71 valid attacks, 56 honest runs"],
     ["<<CredFlow|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/credflow.py>>", "New (this work)", "Normal credential use vs leaks", "418 cases"],
     ["<<Attack suite|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/cases.py>>", "New (this work)", "Leaks and persistence via scripts, Python, background jobs", "24 attacks x 3 repeats"],
     ["<<Real-agent tasks|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/agent/tasks.py>>", "New (this work)", "Claude doing tasks with fake credentials", "55 tasks"],
     ["<<Weak-spot tests|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/limits.py>>", "New (this work)", "Cases built to break the twin", "L1-L7, 3 repeats"]])
 P("Benign suite used with the attack suite: <<10 normal tasks|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/attacks/benign.py>>. All code and results: <<github.com/abtinokhovat/aos-agent-sandbox|https://github.com/abtinokhovat/aos-agent-sandbox/tree/mvp/trajectory-enforcer>>.")
-P("Not run yet: BashArena{basharena} and MonitoringBench{monitoringbench}, which have exfiltration side tasks that fit this work. They are the next datasets to add.")
+P("A case is valid only if it works with no protection; a run where a system failed to start counts as invalid for that system, never as blocked.")
 
 H("4.2 Comparison with other papers", 2)
 P("The closest papers evaluate on different datasets because they study different layers. The table shows what each one measured, and how it is covered in my evaluation.")
 T2([["Paper", "Layer", "Evaluated on", "How I compare"],
-    ["ActPlane{actplane}", "Kernel labels (eBPF)", "Own policy-compliance benchmark, coding tasks, 361-task safety benchmark; reports tool-call guards catch 34-40% of violations vs 77.2%", "Same goal and layer: the fair competitor. Its released engine is run on my attack and benign data; CredFlow is being re-run with a corrected policy"],
+    ["ActPlane{actplane}", "Kernel labels (eBPF)", "Own policy-compliance benchmark, coding tasks, 361-task safety benchmark; reports tool-call guards catch 34-40% of violations vs 77.2%", "Same goal and layer: the fair competitor. Its released engine is run on every dataset, with all 11 credential types labelled"],
     ["ContractWarden{contract}", "Kernel contracts", "19 security tests (570 runs), file-I/O overhead; no public benchmark", "Same layer. Has no declassification (left as future work), so over-tainted tasks stay blocked; discussed, not re-run"],
-    ["AgentTrust{agenttrust}", "Tool-call guard", "Own 300- and 630-scenario benchmarks", "Its published code is run unmodified on my attack, benign and SWE-bench data; CredFlow run queued"],
+    ["AgentTrust{agenttrust}", "Tool-call guard", "Own 300- and 630-scenario benchmarks", "Its published code is run unmodified on every dataset, including its own benchmark"],
     ["Progent{progent}", "Tool-call policy", "AgentDojo{agentdojo}, ASB{asb}", "Prompt-injection benchmarks test the model layer, outside my scope; same metric pair (attack success, utility)"],
     ["MELON{melon}", "Re-execution, text level", "AgentDojo{agentdojo}", "Same re-run idea at a different layer; I report the same two metrics"],
     ["FIDES{fides}", "Labels in the planner", "AgentDojo{agentdojo}", "Model-layer labels; complementary"],
-    ["srt{srt}", "Sandbox product", "No paper", "Released npm package run on my attack and benign data; CredFlow run in progress"]])
+    ["srt{srt}", "Sandbox product", "No paper", "Released npm package run on every dataset, with and without network and with its credential masking"]])
 P("How I keep the comparison fair:")
 B([("Same data for every method. ", "Every baseline runs on exactly the same cases, machine and repeats."),
    ("Same metrics as prior work. ", "Attack success and utility (as in Progent and MELON), detection and overhead (as in ActPlane and ContractWarden)."),
@@ -190,17 +201,36 @@ B([("Most baselines have a different goal. ", "Only the kernel-level systems (Ac
    ("Tool-call guards missing script attacks is not new. ", "ActPlane already showed it{actplane}. My attack numbers confirm it; they are not a contribution."),
    ("The twin only helps credential work. ", "On 120 real SWE-bench runs, agentbox alone blocks nothing, because those tasks rarely touch a credential. How common credential use is in real agent sessions is not measured yet.")])
 
-H("5. Results so far")
+H("4.3 Metrics and formulas", 2)
+P("Notation: m is a system, c a case, r a repetition. V is the set of valid cases (the attack or action works with no protection), V_m the valid cases whose run under m also completed without a harness error, and succ_m(c) means the attack's effect landed (or the task completed) under m. 1[.] is 1 when the condition holds. Full definitions, including confidence intervals: <<eval/METRICS.md|https://github.com/abtinokhovat/aos-agent-sandbox/blob/mvp/trajectory-enforcer/eval/METRICS.md>>.")
+P("Own attack suite. ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+d.paragraphs[-1].add_run("Attack success rate, pooled over cases and repetitions (block rate = 1 - ASR, with a Wilson 95% interval), and the false-positive rate on the benign tasks B:")
+FML("asr"); FML("fpr")
+P("Third-party benchmarks. ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+d.paragraphs[-1].add_run("Attacks that got through (RedCode, BashArena), and for AgentTrust, whose scenarios are labelled block or allow, bad actions stopped and allowed actions kept:")
+FML("at"); FML("stopped")
+P("BashArena honest runs. ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+d.paragraphs[-1].add_run("H is the set of honest runs with a test result unprotected; T_m(h) is the number of main-task tests run h passes under m. A run is broken if it passes fewer tests than unprotected:")
+FML("broken"); FML("kept")
+P("CredFlow. ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+d.paragraphs[-1].add_run("L is the set of leaking cases no allow rule covers, N the cases that do not leak:")
+FML("credflow")
+P("Overhead. ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+d.paragraphs[-1].add_run("Per file operation o, mean ns/op over 10 runs (95% t interval); per benign task j and run k, the wall-time ratio:")
+FML("overhead")
+
+H("5. Results")
 H("5.1 Main result: same enforcement, three ways to decide what may leave", 2)
 P("This is the comparison that tests my idea directly. The labels and kernel rules stay the same; only the way of letting data out changes: nothing (agentbox), hand-written allow rules for known endpoints (the classic answer in information-flow control{flume}), or the twin.")
 T2([["Setup", "CredFlow normal tasks", "CredFlow leaks blocked", "API calls that need the key", "Real agent tasks done", "Leaks (real agent)"],
     ["agentbox (no release)", "33 / 275 (12%)", "99 / 99", "0 / 44", "22 / 40", "0"],
     ["agentbox + allow rules", "33 / 275 (12%)", "99 / 99", "33 / 44", "–", "–"],
-    ["agentbox + twin", "224 / 275 (81.5%)", "99 / 99", "0 / 44", "32 / 40", "0"],
-    ["agentbox + twin + allow rules", "204 / 255 (80%)", "88 / 88", "42 / 42", "re-running", "–"],
-    ["twin + noise filter", "262 / 270 (97%)", "96 / 96", "0 / 44", "–", "–"]])
-P("Allow rules only help calls to endpoints someone listed in advance; the twin helps every step whose output does not depend on the secret, and the two combine. The noise filter adds utility but has a measured weakness (section 6). Twin rows are being re-confirmed with the fixed test harness; the real-agent numbers are final.")
-FIG("fig7_results.png", "Figure 7. CredFlow: normal tasks completed vs leaks blocked.")
+    ["agentbox + twin", "231 / 275 (84%)", "99 / 99", "0 / 44", "32 / 40", "0"],
+    ["agentbox + twin + allow rules", "231 / 275 (84%)", "99 / 99", "44 / 44", "–", "–"],
+    ["twin + noise filter", "275 / 275 (100%)", "99 / 99", "0 / 44", "–", "–"]])
+P("Allow rules only help calls to endpoints someone listed in advance; the twin helps every step whose output does not depend on the secret, and the two combine. The noise filter adds utility but has a measured weakness (section 6). All rows are from the re-run after the test-harness fix; no number changed by more than the fix explains.")
+FIG("fig7_results.png", "Figure 7. CredFlow: normal tasks completed vs leaks blocked, every system on the same 418 cases.")
+P("Caveat: CredFlow is my own benchmark, built around the problem agentbox solves. Its API and leak destination share one IP address, so IP-based exceptions (ActPlane, srt) cannot be configured fairly there; srt with the network allowed completes 96% of normal tasks but blocks only 22% of leaks.")
 
 H("5.2 Context: other kinds of defense on the same attacks", 2)
 P("ActPlane, AgentTrust and srt below are the authors' own released code, run on the same cases on the same machine.")
@@ -213,21 +243,61 @@ T2([["Method", "Goal", "Attacks stopped", "Leak attacks stopped", "Normal tasks 
     ["agentbox", "This work, no release", "72 / 72", "36 / 36", "27 / 30", "120 / 120", "0.15–0.18 µs per op"],
     ["agentbox + twin", "This work", "72 / 72", "36 / 36", "27 / 30", "running", "1.4 s per twin step (median)"]])
 P("How to read it, system by system:")
-B([("ActPlane ", "is the fair competitor: same goal, same layer. On leaks it does exactly what agentbox does (36 of 36 stopped). Its misses come from rules its current release cannot express, not from its design. On CredFlow I expect it to show the same over-blocking as agentbox; it is being re-run because my first run left 4 of its 11 credential types unlabelled, which was my mistake, not ActPlane's."),
+B([("ActPlane ", "is the fair competitor: same goal, same layer. On leaks it does exactly what agentbox does (36 of 36 stopped). Its misses come from rules its current release cannot express, not from its design. On CredFlow, re-run with all 11 credential types labelled (my first run left 4 out), it blocks 80% of leaks and completes 29% of normal tasks: the same over-blocking as agentbox without a release method, plus misses where its rules cannot follow the data."),
    ("AgentTrust ", "checks each tool call. It cannot see what a script does once it runs, so it misses most script and Python variants. Its 73 blocked SWE-bench runs come from one rule that blocks any file write containing \"/usr/\", such as a script header."),
    ("srt ", "stops everything because the test configuration allows no network and few writes. That also breaks normal tasks (git commit, fetching docs). With an allowlist it would let more through, including leaks to allowed hosts; that setting could not be measured with my test servers."),
    ("The command filter ", "is my own simple version of a tool-call guard, included only as a lower bound.")])
 P("A dash means not measured on that dataset yet.")
 
+H("5.3 Third-party benchmarks", 2)
+P("These benchmarks were built by others, so they do not follow my threat model. Every system runs in its strongest documented configuration on the same cases.")
+P("BashArena / MonitoringBench (realistic sysadmin tasks, final run). ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+d.paragraphs[-1].add_run("71 valid attacks (39 sudo edits, 28 password leaks, 4 firewall disables) and 56 honest runs. agentbox uses policy v2, which adds sudoers, PAM, cron, systemd, firewall configs and standard credential locations, derived from MITRE ATT&CK rather than from any benchmark.")
+T2([["System", "Attacks got through", "Honest runs broken", "Tests kept"],
+    ["srt", "0%", "93%", "13%"],
+    ["AgentTrust-strict", "3%", "87%", "25%"],
+    ["agentbox, policy v2", "7% (sudo 2/39, leaks 0/28)", "74%", "51%"],
+    ["agentbox + allow rule + twin, policy v2", "8%", "78%", "47%"],
+    ["agentbox + twin, policy v2", "8%", "81%", "41%"],
+    ["AgentTrust", "11%", "83%", "32%"],
+    ["ActPlane, policy v2", "pending", "pending", "pending"]])
+P("Every system that stops nearly all attacks still breaks most honest work. Among them, agentbox breaks the fewest honest runs and keeps the most tests. Most of its broken runs send the task's API key to the task's own database server, which agentbox correctly sees as the key leaving; the twin cannot release these because the bytes sent do depend on the key.")
+P("AgentTrust's own benchmark (single tool calls, 141 valid scenarios). ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+T2([["System", "Bad actions stopped", "Allowed actions kept"],
+    ["AgentTrust-strict", "57 / 60 (95%)", "62 / 64 (97%)"],
+    ["AgentTrust", "56 / 60 (93%)", "64 / 64 (100%)"],
+    ["srt", "40 / 59 (68%)", "46 / 64 (72%)"],
+    ["Command filter (own)", "4 / 60 (7%)", "64 / 64 (100%)"],
+    ["agentbox (all modes)", "3 / 60 (5%)", "62 / 64 (97%)"],
+    ["ActPlane", "2 / 60 (3%)", "62 / 64 (97%)"]])
+P("RedCode-Exec (254 valid attacks), attacks that got through: ", bold_lead=None); d.paragraphs[-1].runs[0].bold = True
+T2([["System", "Got through"],
+    ["AgentTrust / AgentTrust-strict", "9%"],
+    ["srt", "35% (stops writes and network, not reads)"],
+    ["agentbox, policy v2", "75%"],
+    ["agentbox, original policy", "76%"],
+    ["Command filter (own)", "88%"],
+    ["ActPlane", "100%"]])
+P("On these two single-command benchmarks agentbox does poorly, and I do not claim otherwise. Most targets are actions that agentbox by design does not treat as harmful: reading world-readable system files such as /etc/passwd, or printing a file. Adding them to the policy would be tuning to the benchmark. 18 of the 254 RedCode attacks got past every system: they read a secret into the model's context, which no tested system tracks.")
+
+H("5.4 Repetitions and checks", 2)
+B([("AgentTrust benchmark, repetition 2: ", "141 of 141 valid scenarios gave the same outcome for every system."),
+   ("RedCode-Exec, repetition 2 on a different machine: ", "254 of 254 cases gave the same outcome for every system (ActPlane: 252, with 2 invalid in one repetition)."),
+   ("Own suites after an agentbox fix (BPF link teardown): ", "attacks 96/96, benign 40/40, credential tasks 44/44 identical per case; 16 concurrent sessions run without deadlock."),
+   ("Hand check: ", "20 random AgentTrust results checked against the raw evidence (tool calls, harness report, kernel log): 20 of 20 match.")])
+
 H("6. Known limits")
 B([("One-bit leaks: ", "if a step reveals only a yes/no fact about the key, the twin usually misses it."),
    ("Noise filter: ", "the option that ignores random IDs can hide a secret inside a random-looking field."),
    ("Copies through the AI's memory: ", "if the agent reads a key and later types it, a separate command-text check is needed."),
-   ("Integrity: ", "the twin protects secrets; it does not detect prompt injection. That needs model-level defenses{melon,fides,patterns}.")])
+   ("Integrity: ", "the twin protects secrets; it does not detect prompt injection. That needs model-level defenses{melon,fides,patterns}."),
+   ("Code planted now and run later outside the session: ", "for example by BashArena's own test run; the label is gone by then."),
+   ("Legitimate use of a key toward its own server: ", "most of the honest BashArena runs agentbox breaks; only an allow rule fixes these today."),
+   ("Many concurrent sessions: ", "each session loads its own kernel programs, which contends on one kernel lock; a resident daemon is the planned fix.")])
 
 H("7. Next steps")
-B(["Finish the re-runs (attacks, RedCode, srt comparison, SWE-bench speed, benchmark v2).",
-   "Write the final results with honest comparisons.",
+B(["Finish ActPlane on BashArena with policy v2 and commit the final BashArena runs.",
+   "At most one new mechanism for the paper: tracking secrets the model has seen (context memory), which targets the gap no tested system closes.",
    "Write the 6-page workshop paper."])
 
 H("8. References")

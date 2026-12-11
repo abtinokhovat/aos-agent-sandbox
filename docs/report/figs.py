@@ -77,7 +77,7 @@ for x, head, lines, fill, stroke, hc in cols:
         b += t(x + 130, 108 + k * 30, ln, 16)
 for x in (280, 580, 880):
     b += arrow(x + 2, 125, x + 36, 125)
-b += t(600, 268, "On 418 credential tasks: 100% of leaks blocked, 81.5% of normal tasks complete (12% without the twin).", 18, weight="bold", color=TEAL)
+b += t(600, 268, "On 418 credential tasks: 100% of leaks blocked, 84% of normal tasks complete (12% without the twin).", 18, weight="bold", color=TEAL)
 svg("fig2_abstract", W, H, b)
 
 # ---------- 3. labels follow data
@@ -187,17 +187,19 @@ b += t(600, 368, "The label from step 1 is what lets the twin find and fake the 
 svg("fig6_together", W, H, b)
 
 # ---------- 7. results chart
-W, H = 1200, 470
-rows = [("No protection", 100, 0), ("Command filter (own)", 52.4, 44.4), ("agentbox + allow rules", 12.0, 100),
-        ("agentbox (labels + kernel)", 12.0, 100), ("agentbox + twin", 81.5, 100), ("twin + noise filter", 97.0, 100)]
+rows = [("No protection", 100, 0), ("Command filter (own)", 52.4, 44.4), ("AgentTrust", 41.1, 63.6),
+        ("AgentTrust-strict", 25.5, 79.8), ("ActPlane", 29.2, 79.8), ("srt, network allowed", 96, 22),
+        ("srt, no network", 12, 100), ("agentbox (labels + kernel)", 12.0, 100), ("agentbox + twin", 84.0, 100),
+        ("twin + noise filter", 100, 100)]
+W, H = 1200, 100 + 62 * len(rows)
 b = ""
 b += box(300, 16, 18, 18, TEAL, TEAL, r=3); b += t(326, 31, "Normal work completed", 15, anchor="start")
 b += box(560, 16, 18, 18, SEC, SEC, r=3); b += t(586, 31, "Leaks blocked", 15, anchor="start")
 x0, x1 = 300, 1100
 for v in (0, 25, 50, 75, 100):
     x = x0 + (x1 - x0) * v / 100
-    b += f'<line x1="{x}" y1="52" x2="{x}" y2="430" stroke="{LINE}" stroke-width="1"/>'
-    b += t(x, 452, f"{v}%", 13, color=MUT)
+    b += f'<line x1="{x}" y1="52" x2="{x}" y2="{H - 50}" stroke="{LINE}" stroke-width="1"/>'
+    b += t(x, H - 18, f"{v}%", 13, color=MUT)
 for i, (name, u, s) in enumerate(rows):
     y = 62 + i * 62
     us = "twin" in name
@@ -207,7 +209,7 @@ for i, (name, u, s) in enumerate(rows):
         wv = (x1 - x0) * v / 100
         b += f'<rect x="{x0}" y="{yy}" width="{max(wv,0.01)}" height="20" fill="{c}" rx="3"/>'
         b += t(x0 + wv + 8, yy + 16, f"{v:g}%", 14, anchor="start")
-b += t(600, 468, "CredFlow, 418 cases. ActPlane is being re-run with a corrected policy; AgentTrust and srt are queued.", 14, color=MUT)
+b += t(600, H + 4, "CredFlow, 418 cases (275 normal tasks, 99 leaks that no allow rule covers). Every system on the same cases.", 14, color=MUT)
 svg("fig7_results", W, H + 10, b)
 
 # ---------- 8. attack suite + benign, real baseline code
