@@ -132,6 +132,8 @@ Trajectories come from the earlier phase of the project (`data/selection.json`,
 
 ## Result directories
 
+Every metric in these tables is defined, with its formula, in [METRICS.md](METRICS.md).
+
 | Directory | Contents |
 |---|---|
 | `results/reps/` | own suites, 5 repetitions |
