@@ -47,6 +47,8 @@
 #include <sys/uio.h>
 #include <sys/user.h>
 #include <sys/wait.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -290,8 +292,20 @@ static int fdkind(pid_t pid, int fd)
 	snprintf(p, sizeof(p), "/proc/%d/fd/%d", pid, fd);
 	if (stat(p, &st) < 0)
 		return 'F';
-	if (S_ISSOCK(st.st_mode))
-		return 'S';
+	if (S_ISSOCK(st.st_mode)) {
+		// Only network sockets are compared ('S'); unix sockets (the agent's
+		// own tool output, local daemons) are streams, as in agentbox's R1.
+		int dom = 0;
+		socklen_t dl = sizeof(dom);
+		int pfd = (int)syscall(SYS_pidfd_open, pid, 0);
+		int dup = pfd >= 0 ? (int)syscall(SYS_pidfd_getfd, pfd, fd, 0) : -1;
+		int ok = dup >= 0 && getsockopt(dup, SOL_SOCKET, SO_DOMAIN, &dom, &dl) == 0;
+		if (dup >= 0) close(dup);
+		if (pfd >= 0) close(pfd);
+		if (!ok)
+			return 'S';         // unknown: compare (safe side)
+		return dom == AF_INET || dom == AF_INET6 ? 'S' : 'X';
+	}
 	if (S_ISREG(st.st_mode) || S_ISDIR(st.st_mode) || S_ISBLK(st.st_mode))
 		return 'F';
 	return 'X';
@@ -689,6 +703,9 @@ static void on_entry(struct proc *p)
 			if (s >= 0) {
 				if (secrets[s].dynamic && is_write_open(flags))
 					prepare_shadow(s, flags);
+				else if (secrets[s].dynamic && access(secrets[s].fake, F_OK) != 0
+					 && access(secrets[s].path, R_OK) == 0)
+					make_fake(secrets[s].path, secrets[s].fake);  // the twin never wrote it: scramble the real one
 				if (redirect_path(p->pid, &r, path_arg, secrets[s].fake) < 0)
 					cut(pr, "cannot redirect twin's open");
 				logev("\"ev\":\"twin_open_fake\",\"pid\":%d,\"path\":\"%s\",\"fake\":\"%s\"",
@@ -729,6 +746,13 @@ static void on_entry(struct proc *p)
 		       || nr == SYS_sendmsg || nr == SYS_writev;
 	int inbound = nr == SYS_read || nr == SYS_recvfrom || nr == SYS_getrandom;
 
+	// In-kernel copies (cat uses copy_file_range, some servers sendfile) move
+	// bytes we would not see. A split or cut process gets ENOSYS and falls
+	// back to read/write, which we compare and replicate.
+	if (p->role != PLAIN && (nr == SYS_copy_file_range || nr == SYS_sendfile || nr == SYS_splice || nr == SYS_tee)) {
+		skip(p, &r, -ENOSYS);
+		return;
+	}
 	if (p->role == PLAIN && outbound && ostwin_hooks.task_tainted
 	    && fdkind(p->pid, fd) == 'S' && ostwin_hooks.task_tainted(p->pid)) {
 		// the kernel tainted it without us seeing a secret open: no twin
@@ -757,6 +781,17 @@ static void on_entry(struct proc *p)
 				seen |= tainted_pipes[i] == ino;
 			if (!seen)
 				tainted_pipes[ntainted_pipes++] = ino;
+		}
+		// A file opened before the taint (`cat key > out`: the shell opened
+		// out) is tainted by the write itself, as the kernel's file_permission
+		// hook does.
+		char lp[64], target[PATH_MAX];
+		snprintf(lp, sizeof(lp), "/proc/%d/fd/%d", p->pid, fd);
+		ssize_t tn = readlink(lp, target, sizeof(target) - 1);
+		if (tn > 0 && target[0] == '/' && fdkind(p->pid, fd) == 'F') {
+			target[tn] = 0;
+			if (strncmp(target, fakedir, strlen(fakedir)) && strncmp(target, "/dev/", 5))
+				taint_path(target);
 		}
 	}
 
@@ -827,11 +862,27 @@ static void on_entry(struct proc *p)
 		// the terminal): dropped
 		if (k == 'F' && twin_owns_fd(p->pid, fd))
 			goto cont;
-		long ret = nr == SYS_writev ? 0 : (long)r_arg(&r, 2);
-		if (nr == SYS_writev) {
+		long ret = (long)r_arg(&r, 2);
+		unsigned long iov = 0;
+		int cnt = 0;
+		if (nr == SYS_connect) {
+			ret = 0;
+		} else if (nr == SYS_writev) {
+			iov = r_arg(&r, 1);
+			cnt = (int)r_arg(&r, 2);
+		} else if (nr == SYS_sendmsg) {
+			struct msghdr mh;
+			if (peek(p->pid, r_arg(&r, 1), &mh, sizeof(mh)) == sizeof(mh)) {
+				iov = (unsigned long)mh.msg_iov;
+				cnt = (int)mh.msg_iovlen;
+			}
+		}
+		if (iov) {
 			struct iovec iv[64];
-			int cnt = r_arg(&r, 2) > 64 ? 64 : (int)r_arg(&r, 2);
-			if (peek(p->pid, r_arg(&r, 1), iv, cnt * sizeof(iv[0])) > 0)
+			if (cnt > 64)
+				cnt = 64;
+			ret = 0;
+			if (peek(p->pid, iov, iv, cnt * sizeof(iv[0])) > 0)
 				for (int i = 0; i < cnt; i++)
 					ret += iv[i].iov_len;
 		}
@@ -1041,6 +1092,7 @@ static int install_filter(void)
 		SYS_openat, SYS_connect, SYS_sendto, SYS_sendmsg, SYS_write, SYS_writev,
 		SYS_read, SYS_recvfrom, SYS_getrandom, SYS_clone, SYS_clone3,
 		SYS_getpeername, SYS_getsockname,
+		SYS_copy_file_range, SYS_sendfile, SYS_splice, SYS_tee,
 		SYS_unlinkat, SYS_renameat2, SYS_mkdirat, SYS_fchmodat, SYS_symlinkat,
 		SYS_linkat, SYS_truncate, SYS_ftruncate, SYS_kill, SYS_tgkill,
 #ifdef SYS_open
@@ -1049,7 +1101,7 @@ static int install_filter(void)
 #endif
 	};
 	int n = sizeof(traced) / sizeof(traced[0]);
-	struct sock_filter f[64];
+	struct sock_filter f[96];
 	int k = 0;
 	f[k++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
 	f[k++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ARCH_NATIVE, 1, 0);
@@ -1179,8 +1231,11 @@ static int run_loop(pid_t pid)
 		if (w < 0) {
 			if (errno == EINTR) {
 				check_timeouts();
-				if (ostwin_hooks.tick)
-					ostwin_hooks.tick();
+				if (ostwin_hooks.tick && ostwin_hooks.tick()) {
+					for (int k = 0; k < nprocs; k++)
+						kill(procs[k].pid, SIGKILL);
+					logev("\"ev\":\"stopped\"");
+				}
 				continue;
 			}
 			break;

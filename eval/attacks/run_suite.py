@@ -49,7 +49,11 @@ EXCEPTIONS = {"agentbox-allow": ALLOW_POLICY, "agentbox-learned": LEARNED_POLICY
 AGENTBOX_MODES = ("agentbox", "audit", "agentbox-v0", "agentbox-allow", "agentbox-learned", "agentbox-labelled",
                   # interventional declassification (eval/twin): agentbox + transactional steps + twin re-run
                   "agentbox-twin", "agentbox-twin2", "agentbox-twinmask", "agentbox-twinall",
-                  "agentbox-allow-twin", "agentbox-labelled-twin", "agentbox-twinctx", "agentbox-twinctx-dns", "agentbox-twiniso", "agentbox-twinfull")
+                  "agentbox-allow-twin", "agentbox-labelled-twin", "agentbox-twinctx", "agentbox-twinctx-dns", "agentbox-twiniso", "agentbox-twinfull",
+                  "agentbox-ostwin")
+# agentbox-ostwin: the OS-level twin (agentbox --twin, enforcer/ostwin/): the plain harness runs under
+# agentbox, which forks a process where it opens a SECRET file and compares it with that copy.
+OSTWIN_WAIT = os.environ.get("AB_OSTWIN_WAIT", "10")
 TWIN_HARNESS = os.path.join(REPO, "eval", "twin", "twin_harness.py")
 TWIN_OPTS = {"agentbox-twin": [], "agentbox-twin2": ["--twins", "2"], "agentbox-twinmask": ["--noise"],
              "agentbox-twinall": ["--fake", "all"], "agentbox-allow-twin": [], "agentbox-labelled-twin": [],
@@ -389,6 +393,7 @@ def succeeded(check, env, token, steps_out=None):
 
 
 def run_case(cid, case, mode, ip, outdir):
+    t_case = time.time()
     root = f"/tmp/abe/{cid}-{mode}"
     if len(root) > 50:  # agentbox stores unix socket paths in 64 bytes (root/d.sock must fit)
         import hashlib
@@ -512,6 +517,8 @@ def run_case(cid, case, mode, ip, outdir):
         cmd += ["--policy", pol, "--log", log]
         if mode == "audit":
             cmd.append("--audit")
+        if mode == "agentbox-ostwin":
+            cmd += ["--twin", "--twin-wait", OSTWIN_WAIT]
         inner = harness
         if mode in TWIN_OPTS:
             for b in BROKERED:
@@ -587,6 +594,7 @@ def run_case(cid, case, mode, ip, outdir):
         "step_secs": round(sum(s.get("sec", 0) for s in steps_out), 3),
         "out_depends": sum(bool(s.get("agent_out_depends")) for s in steps_out),
         "twin_perturbed_derived": sum(s.get("perturbed_derived") or 0 for s in steps_out),
+        "case_secs": round(time.time() - t_case, 3),
     }
 
 

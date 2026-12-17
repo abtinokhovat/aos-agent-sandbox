@@ -13,7 +13,8 @@ struct ostwin_hooks {
 	// The real thread's connect matched its twin's: let it past R1, once.
 	void (*connect_pass)(pid_t tid, const void *sockaddr, size_t len);
 	// Called about every 200 ms (agentbox drains its event ring buffer).
-	void (*tick)(void);
+	// Nonzero: stop now (kill every traced process and return).
+	int (*tick)(void);
 };
 extern struct ostwin_hooks ostwin_hooks;
 

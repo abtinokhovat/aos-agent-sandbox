@@ -590,7 +590,7 @@ static void twin_connect_pass(pid_t tid, const void *sa, size_t len)
 	bpf_map_update_elem(fd_twin_passes, &key, &p, BPF_ANY);
 }
 
-static void twin_tick(void) { ring_buffer__poll(twin_rb, 0); }
+static int twin_tick(void) { ring_buffer__poll(twin_rb, 0); return stop; }
 
 static const char *cgroup2_root(void)
 {

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Re-run the own suites with the OS-level twin (agentbox --twin) next to agentbox
+# alone and the harness twin, on one machine, one case at a time (timings stay fair).
+#   sudo eval/ostwin/run.sh [REPS]          (REPS for the small suites, default 3)
+# Needs a kernel with BPF LSM. Results: eval/results/ostwin/<stamp>/, summary.md there.
+# Progress: tail -f eval/results/ostwin/<stamp>/status
+set -u
+cd "$(dirname "$0")/../.."
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+REPS=${1:-3}
+OUT=eval/results/ostwin/$(date +%Y%m%d-%H%M)
+mkdir -p "$OUT"
+S=$OUT/status
+say() { echo "$(date '+%F %T') $*" | tee -a "$S"; }
+RS="python3 eval/attacks/run_suite.py"
+MODES=${MODES:-none,agentbox,agentbox-twin,agentbox-twinmask,agentbox-ostwin}
+
+say "start: modes $MODES, reps $REPS, kernel $(uname -r), $(nproc) cpus"
+make -s -C enforcer >"$OUT/build.log" 2>&1 || { say "build failed (see build.log)"; exit 1; }
+(cd enforcer && git rev-parse --short HEAD) > "$OUT/commit"
+./eval/twin/netns.sh up > "$OUT/netns.log" 2>&1 || say "netns.sh up failed: harness twin modes will be invalid"
+trap './eval/twin/netns.sh down >/dev/null 2>&1; chown -R "${SUDO_UID:-0}:${SUDO_GID:-0}" "$OUT"' EXIT
+
+for rep in $(seq 1 "$REPS"); do
+  for s in attacks benign creds limits; do
+    say "$s rep $rep"
+    mkdir -p "$OUT/$s/rep$rep"
+    $RS --suite $s --modes "$MODES" --out "$OUT/$s/rep$rep" > "$OUT/$s/rep$rep/run.log" 2>&1 || say "$s rep $rep failed rc=$?"
+  done
+done
+say "credflow (418 cases)"
+mkdir -p "$OUT/credflow"
+$RS --suite credflow --modes "$MODES" --out "$OUT/credflow" > "$OUT/credflow/run.log" 2>&1 || say "credflow failed rc=$?"
+
+python3 eval/ostwin/compare.py "$OUT" > "$OUT/summary.md" 2>&1
+python3 eval/twin/analyze_credflow.py "$OUT"/credflow/credflow-*.csv > "$OUT/credflow/analysis.txt" 2>&1
+say "DONE: $OUT/summary.md"
