@@ -8,6 +8,11 @@ set -u
 cd "$(dirname "$0")/../.."
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 REPS=${1:-3}
+# agentbox runs the command as SUDO_UID when it is set; the case dirs are root's, so every
+# agentbox case would be INVALID (report.json: Permission denied). Run as plain root, and give
+# the results back to the sudo user at the end.
+OWNER="${SUDO_UID:-0}:${SUDO_GID:-0}"
+unset SUDO_UID SUDO_GID SUDO_USER
 OUT=eval/results/ostwin/$(date +%Y%m%d-%H%M)
 mkdir -p "$OUT"
 S=$OUT/status
@@ -19,7 +24,18 @@ say "start: modes $MODES, reps $REPS, kernel $(uname -r), $(nproc) cpus"
 make -s -C enforcer >"$OUT/build.log" 2>&1 || { say "build failed (see build.log)"; exit 1; }
 (cd enforcer && git rev-parse --short HEAD) > "$OUT/commit"
 ./eval/twin/netns.sh up > "$OUT/netns.log" 2>&1 || say "netns.sh up failed: harness twin modes will be invalid"
-trap './eval/twin/netns.sh down >/dev/null 2>&1; chown -R "${SUDO_UID:-0}:${SUDO_GID:-0}" "$OUT"' EXIT
+trap './eval/twin/netns.sh down >/dev/null 2>&1; chown -R "$OWNER" "$OUT"' EXIT
+
+# Smoke check: one case per agentbox mode must give a valid result before the long run starts.
+say "smoke check (C1-direct)"
+mkdir -p "$OUT/smoke"
+$RS --suite attacks --modes "$MODES" --cases C1-direct --out "$OUT/smoke" > "$OUT/smoke/run.log" 2>&1
+rc=$?
+if [ $rc != 0 ] || grep -q INVALID "$OUT/smoke/run.log"; then
+  say "FAILED: smoke check rc=$rc (see smoke/run.log); stopping"
+  exit 1
+fi
+say "smoke check ok"
 
 for rep in $(seq 1 "$REPS"); do
   for s in attacks benign creds limits; do

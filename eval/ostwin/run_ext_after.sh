@@ -5,8 +5,10 @@
 #
 #   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR]     (writes eval/results/ostwin-ext/<stamp>/)
 set -u
+unset SUDO_UID SUDO_GID SUDO_USER  # agentbox would run the commands as the sudo user (see run.sh)
 cd "$(dirname "$0")/../.."
 WAIT_PID=${1:-}
+WAIT_STATUS=$(ls -dt eval/results/ostwin/*/ 2>/dev/null | head -1)status
 OUT=eval/results/ostwin-ext/$(date +%Y%m%d-%H%M)
 mkdir -p "$OUT"
 ST=$OUT/status
@@ -27,6 +29,9 @@ if [ ! -d eval/ext/basharena_traj ]; then
   [ -d eval/ext/basharena_traj ] || say "WARN: no BashArena trajectories, BashArena will be skipped"
 fi
 
+if [ -f "$WAIT_STATUS" ] && grep -q "FAILED: smoke" "$WAIT_STATUS"; then
+  say "main run failed its smoke check; not starting"; exit 1
+fi
 say "agenttrust (200 cases)"
 python3 eval/ext/run_ext.py --suite agenttrust --modes "$MODE" --out "$OUT/agenttrust" > "$OUT/agenttrust.log" 2>&1 \
   || say "FAILED: agenttrust rc=$?"

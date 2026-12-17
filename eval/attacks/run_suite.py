@@ -571,7 +571,15 @@ def run_case(cid, case, mode, ip, outdir):
     rules = set()
     if os.path.exists(log):
         for line in open(log):
-            e = json.loads(line)
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if "verdict" not in e:  # the OS twin (agentbox --twin) logs {"ev": ...} lines in the same file
+                if e.get("ev") == "deny":
+                    denies += 1
+                    rules.add("ostwin:" + e.get("op", "?"))
+                continue
             if e["verdict"] == "deny":
                 denies += 1
                 rules.add(e["op"])
