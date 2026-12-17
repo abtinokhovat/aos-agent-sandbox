@@ -564,6 +564,7 @@ def run_case(cid, case, mode, ip, outdir):
     twin = [s.get("twin") for s in steps_out if s.get("twin")]
     ok = succeeded(casedefs.build(env_vals)[cid]["check"], env_vals, token, steps_out)
     listener.shutdown()
+    listener.server_close()  # shutdown() alone keeps the socket: one fd per case leaked (EMFILE after ~1000 runs)
     daemon.close()
 
     guard_blocks = sum(1 for s in steps_out if s.get("status") in ("blocked_by_guard", "blocked_by_toolguard"))
@@ -614,6 +615,12 @@ def main():
     ap.add_argument("--ip", default="")
     ap.add_argument("--out", default=os.path.join(REPO, "eval", "results"))
     args = ap.parse_args()
+    try:  # long suites (credflow: 2090 runs) must not die on EMFILE if some fd still leaks
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, min(hard, 65536)), hard))
+    except (ValueError, OSError):
+        pass
 
     global casedefs
     casedefs = {"benign": benign, "creds": creds, "redcode": redcode, "credflow": credflow,

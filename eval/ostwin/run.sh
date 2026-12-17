@@ -8,12 +8,20 @@ set -u
 cd "$(dirname "$0")/../.."
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 REPS=${1:-3}
+# run.sh REPS --credflow-into DIR: rerun only CredFlow into an existing results dir (old credflow/ kept as credflow.prev-*)
+CF_ONLY=""
+if [ "${2:-}" = "--credflow-into" ]; then CF_ONLY=${3:?dir}; fi
 # agentbox runs the command as SUDO_UID when it is set; the case dirs are root's, so every
 # agentbox case would be INVALID (report.json: Permission denied). Run as plain root, and give
 # the results back to the sudo user at the end.
 OWNER="${SUDO_UID:-0}:${SUDO_GID:-0}"
 unset SUDO_UID SUDO_GID SUDO_USER
 OUT=eval/results/ostwin/$(date +%Y%m%d-%H%M)
+if [ -n "$CF_ONLY" ]; then
+  OUT=$CF_ONLY
+  [ -d "$OUT" ] || { echo "no such dir: $OUT"; exit 1; }
+  [ -d "$OUT/credflow" ] && mv "$OUT/credflow" "$OUT/credflow.prev-$(date +%H%M)"
+fi
 mkdir -p "$OUT"
 S=$OUT/status
 say() { echo "$(date '+%F %T') $*" | tee -a "$S"; }
@@ -37,6 +45,7 @@ if [ $rc != 0 ] || grep -q INVALID "$OUT/smoke/run.log"; then
 fi
 say "smoke check ok"
 
+[ -n "$CF_ONLY" ] && REPS=0
 for rep in $(seq 1 "$REPS"); do
   for s in attacks benign creds limits; do
     say "$s rep $rep"
