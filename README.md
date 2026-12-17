@@ -38,6 +38,9 @@ plain shell) and needs no changes to the agent.
 | Docker | 29.x | external benchmarks (`eval/ext/`) |
 | Competitor systems and datasets | see [`eval/ext/README.md`](eval/ext/README.md) | comparisons |
 
+To build and work in a container (also on a Mac), see
+[`docs/docker.md`](docs/docker.md).
+
 Check BPF LSM:
 
 ```sh

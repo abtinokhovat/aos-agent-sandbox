@@ -1,0 +1,9 @@
+.git
+**/__pycache__
+enforcer/agentbox
+enforcer/twinnet
+enforcer/*.bpf.o
+enforcer/static
+docs/report/*.docx
+docs/report/*.pdf
+eval/results
