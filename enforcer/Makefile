@@ -33,7 +33,12 @@ static: agentbox.bpf.o twinnet.bpf.o
 vmlinux:
 	bpftool btf dump file /sys/kernel/btf/vmlinux format c > bpf/vmlinux.h
 
-clean:
-	rm -rf agentbox agentbox.bpf.o twinnet twinnet.bpf.o static
+# OS-level twin proof of concept (ptrace + seccomp; no BPF needed). See ostwin/README.md.
+ostwin: ostwin/ostwin
+ostwin/ostwin: ostwin/ostwin.c
+	$(CC) $(CFLAGS) -Wno-format-truncation $< -o $@
 
-.PHONY: all clean vmlinux static
+clean:
+	rm -rf ostwin/ostwin agentbox agentbox.bpf.o twinnet twinnet.bpf.o static
+
+.PHONY: all clean vmlinux static ostwin
