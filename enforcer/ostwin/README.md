@@ -91,9 +91,43 @@ make every TLS step a (fail-safe) false positive.
   path (files written after the split).
 - **aarch64** compiles (syscall-number changes via `NT_ARM_SYSTEM_CALL`), but
   only x86_64 was run.
-- It is a userspace supervisor, not part of the BPF enforcer: it does not use
-  agentbox's labels yet. Joining them means the BPF side signals "this task
-  read SECRET" and ostwin splits there instead of matching paths itself.
+- Standalone, it matches secrets by path; under `agentbox --twin` (below) the
+  kernel's labels decide.
+
+## With agentbox: `agentbox --twin`
+
+```sh
+make -C enforcer
+sudo enforcer/agentbox --twin [--twin-wait SEC] --policy enforcer/policy/default.policy \
+     --log /tmp/ab.jsonl -- claude
+```
+
+agentbox loads its BPF LSM as usual and then becomes the twin supervisor
+itself (outside the session cgroup). The two halves meet in BPF maps:
+
+1. **Split on the kernel's labels.** At each `openat`, the supervisor looks
+   the file up in `file_labels`. SECRET, including files the kernel labelled
+   by propagation: split there, and the copy gets a fake made from the file.
+   A process the kernel already tainted some other way (task storage,
+   looked up by pidfd) is not split: it would share the secret with its copy.
+   It gets no twin and no network.
+2. **Hand-off at R1.** BPF LSM cannot hold a connect while a copy catches up,
+   so the supervisor holds the thread (ptrace) and compares. Only if both made
+   the same connect does it write a one-shot pass into the `twin_passes` map:
+   this thread id, this destination. `socket_connect` lets a matching pass
+   through (logged as `twin_pass_connect`) and deletes it; no pass or another
+   destination means R1 as usual. Without `--twin` no passes exist, so
+   nothing changes.
+3. **Sends.** agentbox has no send hook, so a socket connected before the
+   taint could always send. Under `--twin` every send of a split process is
+   compared with its copy's.
+
+Tested here: the BPF object builds; `demo/test_agentbox_twin.sh` runs the
+real hook functions of `agentbox.c` against real BPF maps (no LSM programs) and
+checks that a SECRET label makes the split, that a matched connect leaves one
+pass with the right thread and destination, and that an unlabelled file does
+nothing (4/4). **Not tested:** the kernel half (the `socket_connect` change)
+and the whole path on a kernel that runs BPF LSM.
 
 ## Harness twin vs OS twin
 

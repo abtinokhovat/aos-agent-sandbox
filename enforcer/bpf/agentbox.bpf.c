@@ -74,6 +74,7 @@ enum op {
 	OP_CONNECT_BLOCKED_UX = 9,  // R5
 	OP_UNLINK_LABELLED    = 10, // unlink sink (no default rule)
 	OP_EXEC_LABELLED      = 11, // exec sink matched on labels other than R4
+	OP_TWIN_PASS          = 12, // connect allowed because the twin matched (agentbox --twin)
 };
 
 enum verdict {
@@ -239,6 +240,26 @@ struct {
 	__type(key, __u32);
 	__type(value, struct rule);
 } rules SEC(".maps");
+
+// agentbox --twin: one-shot passes written by the twin supervisor (user
+// space). BPF LSM cannot pause a connect while a twin catches up, so the
+// supervisor holds the thread itself (ptrace), compares it with its twin and,
+// only if both made the same connect, writes a pass for exactly this thread
+// and destination. R1 then lets that one connect through. No pass, or another
+// destination: rules apply as usual.
+struct twin_pass {
+	__u16 family;
+	__u16 port;      // host byte order
+	__u32 daddr4;    // network byte order (AF_INET)
+	__u8  daddr6[16];
+};
+
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, 1024);
+	__type(key, __u32);              // thread id
+	__type(value, struct twin_pass);
+} twin_passes SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_RINGBUF);
@@ -691,6 +712,29 @@ static __always_inline int unix_blocked(struct sockaddr *address, int addrlen, c
 	return 0;
 }
 
+static __always_inline void emit_net(__u32 op, __u32 verdict, struct task_ctx *tc, struct mctx *m)
+{
+	struct event *e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
+	if (!e)
+		return;
+	__builtin_memset(e, 0, sizeof(*e));
+	__u64 pt = bpf_get_current_pid_tgid();
+	e->ts_ns = bpf_ktime_get_ns();
+	e->cgroup_id = bpf_get_current_cgroup_id();
+	e->pid = (__u32)pt;
+	e->tgid = pt >> 32;
+	e->op = op;
+	e->verdict = verdict;
+	e->rule = -1;
+	e->task_labels = m->tl;
+	e->daddr4 = m->daddr;
+	e->dport = m->dport;
+	e->family = m->family;
+	e->session = tc->session;
+	bpf_get_current_comm(e->comm, sizeof(e->comm));
+	bpf_ringbuf_submit(e, 0);
+}
+
 SEC("lsm/socket_connect")
 int BPF_PROG(ab_socket_connect, struct socket *sock, struct sockaddr *address, int addrlen, int ret)
 {
@@ -730,5 +774,28 @@ int BPF_PROG(ab_socket_connect, struct socket *sock, struct sockaddr *address, i
 	}
 	if (m.external && in_brokered_ns(c))
 		m.external = 0;
+
+	// A pass from the twin supervisor for this thread and this destination.
+	__u32 tid = (__u32)bpf_get_current_pid_tgid();
+	struct twin_pass *tp = bpf_map_lookup_elem(&twin_passes, &tid);
+	if (tp) {
+		int same = tp->family == family && tp->port == m.dport;
+		if (same && family == AF_INET) {
+			same = tp->daddr4 == m.daddr;
+		} else if (same) {
+			struct sockaddr_in6 *a6 = (struct sockaddr_in6 *)address;
+			__u8 d6[16];
+			bpf_probe_read_kernel(d6, sizeof(d6), &a6->sin6_addr);
+#pragma unroll
+			for (int i = 0; i < 16; i++)
+				if (d6[i] != tp->daddr6[i])
+					same = 0;
+		}
+		bpf_map_delete_elem(&twin_passes, &tid);
+		if (same) {
+			emit_net(OP_TWIN_PASS, V_ALLOW, tc, &m);
+			return 0;
+		}
+	}
 	return decide(SK_CONNECT, &m, tc, 0, 0, &matched);
 }

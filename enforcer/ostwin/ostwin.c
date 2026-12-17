@@ -50,6 +50,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "ostwin.h"
+
 #if defined(__x86_64__)
 #define ARCH_NATIVE AUDIT_ARCH_X86_64
 #define INSN_LEN 2
@@ -181,6 +183,7 @@ static ino_t tainted_pipes[MAXPIPES];  // FIFOs a REAL process wrote into
 static int ntainted_pipes;
 static FILE *logfp;
 static double wait_sec = 10;
+struct ostwin_hooks ostwin_hooks;   // all NULL: standalone (secrets from --secret)
 static pid_t root_pid;
 static int root_status = -1;
 static int pending_child_for_pair = -1;
@@ -317,6 +320,8 @@ static int resolve_full(pid_t pid, int dirfd, const char *path, char *out, size_
 	return 0;
 }
 
+static void make_fake(const char *src, const char *dst);
+
 // Which secret does the open name, or -1.
 static int secret_of(pid_t pid, int dirfd, const char *path, char *full, size_t fullsz)
 {
@@ -331,6 +336,18 @@ static int secret_of(pid_t pid, int dirfd, const char *path, char *full, size_t 
 	for (int i = 0; i < nsecrets; i++)
 		if (!secrets[i].dynamic && st.st_dev == secrets[i].dev && st.st_ino == secrets[i].ino)
 			return i;
+	// Under agentbox: the kernel's labels say what is secret, including files
+	// it labelled by propagation. Make a fake for it the first time.
+	if (ostwin_hooks.file_secret && S_ISREG(st.st_mode) && ostwin_hooks.file_secret(st.st_dev, st.st_ino)
+	    && nsecrets < MAXS) {
+		int i = nsecrets++;
+		snprintf(secrets[i].path, PATH_MAX, "%s", full);
+		snprintf(secrets[i].fake, PATH_MAX, "%s/%d", fakedir, i);
+		secrets[i].dev = st.st_dev;
+		secrets[i].ino = st.st_ino;
+		make_fake(full, secrets[i].fake);
+		return i;
+	}
 	return -1;
 }
 
@@ -555,6 +572,8 @@ static void try_match(struct pair *pr)
 	logev("\"ev\":\"allow\",\"pid\":%d,\"twin\":%d,\"op\":\"%s\",\"fd\":%d,\"bytes\":%zu",
 	      r->pid, t->pid, opname(a->kind), a->fd, a->dlen);
 	pr->sends_ok++;
+	if (a->kind == OP_CONNECT && ostwin_hooks.connect_pass)
+		ostwin_hooks.connect_pass(r->pid, a->data, a->dlen);   // let the kernel's R1 let it through
 	a->kind = OP_NONE;                  // the twin stays held until R's result is known
 	r->exit_act = X_RELEASE;
 	resume_exit(r->pid);
@@ -673,6 +692,13 @@ static void on_entry(struct proc *p)
 			goto cont;
 		}
 		if (s >= 0 && p->role == PLAIN) {
+			if (ostwin_hooks.task_tainted && ostwin_hooks.task_tainted(p->pid)) {
+				// already carries a secret from elsewhere (a pipe, an earlier read
+				// we did not see): a twin would share it, so no twin, no network
+				p->role = CUT;
+				logev("\"ev\":\"cut_pretainted\",\"pid\":%d", p->pid);
+				goto cont;
+			}
 			split(p, &r, s);
 			return;
 		}
@@ -698,6 +724,15 @@ static void on_entry(struct proc *p)
 		       || nr == SYS_sendmsg || nr == SYS_writev;
 	int inbound = nr == SYS_read || nr == SYS_recvfrom || nr == SYS_getrandom;
 
+	if (p->role == PLAIN && outbound && ostwin_hooks.task_tainted
+	    && fdkind(p->pid, fd) == 'S' && ostwin_hooks.task_tainted(p->pid)) {
+		// the kernel tainted it without us seeing a secret open: no twin
+		p->role = CUT;
+		logev("\"ev\":\"cut_kernel_taint\",\"pid\":%d", p->pid);
+		logev("\"ev\":\"deny\",\"pid\":%d,\"op\":\"send\",\"fd\":%d,\"reason\":\"tainted, no twin\"", p->pid, fd);
+		skip(p, &r, -EPERM);
+		return;
+	}
 	if (p->role == PLAIN) {
 		ino_t ino;
 		if ((nr == SYS_read) && fifo_ino(p->pid, fd, &ino))
@@ -1023,12 +1058,38 @@ static int install_filter(void)
 	return syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog);
 }
 
+#ifndef OSTWIN_NO_MAIN
 static void usage(void)
 {
 	fprintf(stderr, "usage: ostwin [--log FILE] [--wait SEC] --secret PATH [--fake PATH]... -- command [args...]\n");
 	exit(125);
 }
+#endif
 
+void ostwin_child_prepare(void)
+{
+	prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+	ptrace(PTRACE_TRACEME, 0, 0, 0);
+	raise(SIGSTOP);
+	if (install_filter() < 0) {
+		perror("ostwin: seccomp");
+		_exit(125);
+	}
+}
+
+static int run_loop(pid_t pid);
+
+int ostwin_run(pid_t child, double wait, FILE *log)
+{
+	logfp = log ? log : stderr;
+	wait_sec = wait > 0 ? wait : wait_sec;
+	rnd_state = (unsigned)time(NULL) ^ (unsigned)getpid();
+	if (strstr(fakedir, "XXXXXX") && !mkdtemp(fakedir))
+			die("mkdtemp: %s", strerror(errno));
+	return run_loop(child);
+}
+
+#ifndef OSTWIN_NO_MAIN
 int main(int argc, char **argv)
 {
 	logfp = stderr;
@@ -1069,17 +1130,17 @@ int main(int argc, char **argv)
 	if (pid < 0)
 		die("fork");
 	if (pid == 0) {
-		prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
-		ptrace(PTRACE_TRACEME, 0, 0, 0);
-		raise(SIGSTOP);
-		if (install_filter() < 0) {
-			perror("ostwin: seccomp");
-			_exit(125);
-		}
+		ostwin_child_prepare();
 		execvp(argv[i + 1], argv + i + 1);
 		perror("ostwin: exec");
 		_exit(127);
 	}
+	return run_loop(pid);
+}
+#endif
+
+static int run_loop(pid_t pid)
+{
 	root_pid = pid;
 	int st;
 	waitpid(pid, &st, 0);
@@ -1102,6 +1163,8 @@ int main(int argc, char **argv)
 		if (w < 0) {
 			if (errno == EINTR) {
 				check_timeouts();
+				if (ostwin_hooks.tick)
+					ostwin_hooks.tick();
 				continue;
 			}
 			break;

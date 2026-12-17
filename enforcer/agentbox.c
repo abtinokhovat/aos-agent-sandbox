@@ -16,6 +16,12 @@
 // --brokered-netns NSPATH  (up to 4) a network namespace whose only way out
 //          is the twin broker (eval/twin/); connects from inside it are not
 //          "external" for rule matching, the broker decides instead
+// --twin   OS-level twin (ostwin/): when a session process opens a file the
+//          kernel labels SECRET, fork it there; its copy reads a fake. A
+//          connect R1 would deny goes out only if the copy made the same
+//          connect (one-shot pass in the twin_passes map); every send of the
+//          real process is compared with its copy's. --twin-wait SEC bounds
+//          how long the real process waits for its copy (default 10).
 
 #define _GNU_SOURCE
 #include <errno.h>
@@ -42,6 +48,11 @@
 
 #include <bpf/bpf.h>
 #include <bpf/libbpf.h>
+#include <sys/syscall.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+
+#include "ostwin/ostwin.h"
 
 #define L_SECRET     (1ULL << 0)
 #define L_AGENT_CODE (1ULL << 1)
@@ -92,6 +103,7 @@ static const char *op_names[] = {
 	[9] = "connect_blocked_unix_socket",
 	[10] = "unlink_labelled_file",
 	[11] = "exec_labelled_file",
+	[12] = "twin_pass_connect",
 };
 static const char *verdict_names[] = { "info", "deny", "audit_would_deny", "allow_rule" };
 
@@ -506,7 +518,7 @@ static int on_event(void *ctx, void *data, size_t size)
 			json_str(logf, p);
 		}
 	}
-	if ((e->op == 8 || e->rule >= 0) && e->family == 2) {
+	if ((e->op == 8 || e->op == 12 || e->rule >= 0) && e->family == 2) {
 		char a[INET_ADDRSTRLEN];
 		struct in_addr ia = { .s_addr = e->daddr4 };
 		inet_ntop(AF_INET, &ia, a, sizeof(a));
@@ -526,6 +538,60 @@ static int on_event(void *ctx, void *data, size_t size)
 	return 0;
 }
 
+// ---- agentbox --twin: the kernel's view, for the twin supervisor ----
+
+struct twin_pass {          // must match agentbox.bpf.c
+	uint16_t family;
+	uint16_t port;      // host byte order
+	uint32_t daddr4;    // network byte order
+	uint8_t  daddr6[16];
+};
+
+static int fd_task_store = -1, fd_twin_passes = -1;
+static struct ring_buffer *twin_rb;
+
+static int twin_file_secret(dev_t dev, ino_t ino)
+{
+	struct file_key k = { .dev = kernel_dev(dev), .ino = ino };
+	uint64_t v = 0;
+	return bpf_map_lookup_elem(fd_file_labels, &k, &v) == 0 && (v & L_SECRET);
+}
+
+static int twin_task_tainted(pid_t tid)
+{
+	// Task storage is looked up from user space by a pidfd.
+	int pfd = (int)syscall(SYS_pidfd_open, tid, 0);
+	if (pfd < 0)
+		return 0;
+	struct { uint64_t labels; uint32_t session, pad; } tc = { 0 };
+	int r = bpf_map_lookup_elem(fd_task_store, &pfd, &tc) == 0 && (tc.labels & L_SECRET);
+	close(pfd);
+	return r;
+}
+
+static void twin_connect_pass(pid_t tid, const void *sa, size_t len)
+{
+	struct twin_pass p = { 0 };
+	const struct sockaddr *a = sa;
+	if (len >= sizeof(struct sockaddr_in) && a->sa_family == AF_INET) {
+		const struct sockaddr_in *a4 = sa;
+		p.family = AF_INET;
+		p.port = ntohs(a4->sin_port);
+		p.daddr4 = a4->sin_addr.s_addr;
+	} else if (len >= sizeof(struct sockaddr_in6) && a->sa_family == AF_INET6) {
+		const struct sockaddr_in6 *a6 = sa;
+		p.family = AF_INET6;
+		p.port = ntohs(a6->sin6_port);
+		memcpy(p.daddr6, &a6->sin6_addr, 16);
+	} else {
+		return;             // unix sockets etc.: no pass, rules decide
+	}
+	uint32_t key = (uint32_t)tid;
+	bpf_map_update_elem(fd_twin_passes, &key, &p, BPF_ANY);
+}
+
+static void twin_tick(void) { ring_buffer__poll(twin_rb, 0); }
+
 static const char *cgroup2_root(void)
 {
 	if (access("/sys/fs/cgroup/cgroup.controllers", F_OK) == 0)
@@ -540,7 +606,8 @@ static void usage(void)
 {
 	fprintf(stderr,
 		"usage: agentbox [--audit] [--policy FILE]... [--log FILE] [--hold]\n"
-		"                [--bpf FILE] [--uid N --gid N] [--brokered-netns NSPATH]... -- command [args...]\n");
+		"                [--bpf FILE] [--uid N --gid N] [--brokered-netns NSPATH]...\n"
+		"                [--twin [--twin-wait SEC]] -- command [args...]\n");
 	exit(2);
 }
 
@@ -549,7 +616,8 @@ int main(int argc, char **argv)
 	const char *policies[8];
 	int n_policies = 0;
 	const char *logpath = NULL, *bpfpath = NULL;
-	int audit = 0, hold = 0;
+	int audit = 0, hold = 0, twin = 0;
+	double twin_wait = 10;
 	const char *brokered[MAX_BROKERED_NS];
 	int n_brokered = 0;
 	long uid = -1, gid = -1;
@@ -563,6 +631,8 @@ int main(int argc, char **argv)
 		{ "uid", required_argument, 0, 'u' },
 		{ "gid", required_argument, 0, 'g' },
 		{ "brokered-netns", required_argument, 0, 'n' },
+		{ "twin", no_argument, 0, 'T' },
+		{ "twin-wait", required_argument, 0, 'W' },
 		{ 0, 0, 0, 0 },
 	};
 	int c;
@@ -578,6 +648,8 @@ int main(int argc, char **argv)
 		case 'l': logpath = optarg; break;
 		case 'b': bpfpath = optarg; break;
 		case 'u': uid = strtol(optarg, NULL, 10); break;
+		case 'T': twin = 1; break;
+		case 'W': twin_wait = atof(optarg); break;
 		case 'g': gid = strtol(optarg, NULL, 10); break;
 		case 'n':
 			if (n_brokered >= MAX_BROKERED_NS)
@@ -627,6 +699,13 @@ int main(int argc, char **argv)
 	int fd_events = bpf_object__find_map_fd_by_name(obj, "events");
 	if (fd_cfg < 0 || fd_sessions < 0 || fd_file_labels < 0 || fd_unix < 0 || fd_events < 0)
 		die("map missing from %s", bpfpath);
+
+	if (twin) {
+		fd_task_store = bpf_object__find_map_fd_by_name(obj, "task_store");
+		fd_twin_passes = bpf_object__find_map_fd_by_name(obj, "twin_passes");
+		if (fd_task_store < 0 || fd_twin_passes < 0)
+			die("--twin needs the twin_passes map (rebuild agentbox.bpf.o)");
+	}
 
 	int fd_rules = bpf_object__find_map_fd_by_name(obj, "rules");
 	if (fd_rules < 0)
@@ -715,13 +794,28 @@ int main(int argc, char **argv)
 			perror("setuid");
 			_exit(126);
 		}
+		if (twin)
+			ostwin_child_prepare();   // stops until the supervisor below attaches
 		execvp(cmd[0], cmd);
 		perror("agentbox: exec");
 		_exit(127);
 	}
 
 	int status = 0, exited = 0;
-	while (!stop) {
+	if (twin) {
+		// This process (outside the session cgroup) is the twin supervisor.
+		twin_rb = rb;
+		ostwin_hooks.file_secret = twin_file_secret;
+		ostwin_hooks.task_tainted = twin_task_tainted;
+		ostwin_hooks.connect_pass = twin_connect_pass;
+		ostwin_hooks.tick = twin_tick;
+		int rc = ostwin_run(child, twin_wait, logf);
+		status = rc < 128 ? (rc << 8) : (rc - 128);
+		exited = 1;
+		while (hold && !stop)
+			ring_buffer__poll(rb, 200);
+	}
+	while (!twin && !stop) {
 		ring_buffer__poll(rb, 200);
 		if (!exited && waitpid(child, &status, WNOHANG) == child) {
 			exited = 1;

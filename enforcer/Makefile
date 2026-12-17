@@ -17,15 +17,19 @@ twinnet.bpf.o: bpf/twinnet.bpf.c bpf/vmlinux.h
 twinnet: twinnet.c
 	$(CC) $(CFLAGS) $< -o $@ -lbpf -lelf -lz
 
-agentbox: agentbox.c
-	$(CC) $(CFLAGS) $< -o $@ -lbpf -lelf -lz
+# agentbox links the twin supervisor (ostwin/ostwin.c) for --twin.
+ostwin/ostwin-core.o: ostwin/ostwin.c ostwin/ostwin.h
+	$(CC) $(CFLAGS) -Wno-format-truncation -DOSTWIN_NO_MAIN -c $< -o $@
+
+agentbox: agentbox.c ostwin/ostwin-core.o ostwin/ostwin.h
+	$(CC) $(CFLAGS) agentbox.c ostwin/ostwin-core.o -o $@ -lbpf -lelf -lz
 
 # Static copies for machines with an older glibc (BashArena task images are Ubuntu 22.04):
 # same sources and BPF objects, written to static/ (the loader finds its .bpf.o next to itself).
 STATIC_LIBS = -Wl,-Bstatic -lbpf -lelf -lz -lzstd
-static: agentbox.bpf.o twinnet.bpf.o
+static: agentbox.bpf.o twinnet.bpf.o ostwin/ostwin-core.o
 	mkdir -p static
-	$(CC) $(CFLAGS) -static agentbox.c -o static/agentbox $(STATIC_LIBS)
+	$(CC) $(CFLAGS) -static agentbox.c ostwin/ostwin-core.o -o static/agentbox $(STATIC_LIBS)
 	$(CC) $(CFLAGS) -static twinnet.c -o static/twinnet $(STATIC_LIBS)
 	cp agentbox.bpf.o twinnet.bpf.o static/
 
@@ -39,6 +43,6 @@ ostwin/ostwin: ostwin/ostwin.c
 	$(CC) $(CFLAGS) -Wno-format-truncation $< -o $@
 
 clean:
-	rm -rf ostwin/ostwin agentbox agentbox.bpf.o twinnet twinnet.bpf.o static
+	rm -rf ostwin/ostwin ostwin/ostwin-core.o agentbox agentbox.bpf.o twinnet twinnet.bpf.o static
 
 .PHONY: all clean vmlinux static ostwin

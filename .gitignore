@@ -18,3 +18,4 @@ enforcer/static/
 eval/results/ext/*/*/roots/
 eval/results/ext/*/roots/
 enforcer/ostwin/ostwin
+enforcer/ostwin/*.o
