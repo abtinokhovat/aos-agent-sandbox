@@ -147,7 +147,8 @@ struct proc {
 	long setret;
 	regs_t saved;          // X_SPLIT: regs at the open that triggered the split
 	unsigned long cap_buf; // X_CAPTURE
-	unsigned long cap_alen;  // getpeername/getsockname: where the length goes
+	unsigned long cap_alen;  // getpeername/getsockname/getsockopt: where the length goes
+	size_t cap_fixed;        // poll: copy this many bytes back (the pollfd array)
 	int cap_key;
 	struct op held;
 	int stopped_new;       // a new child seen before its parent's fork event
@@ -155,7 +156,7 @@ struct proc {
 	int is_root;
 };
 
-struct chunk { unsigned char *d; long ret; size_t off; struct chunk *next; int key; int name; socklen_t alen; };
+struct chunk { unsigned char *d; long ret; size_t off; struct chunk *next; int key; int name; socklen_t alen; size_t fixed; };
 
 struct pair {
 	pid_t r, t;
@@ -614,7 +615,10 @@ static void try_feed(struct pair *pr)
 	get_regs(t->pid, &tr);
 	long ret = c->ret;
 	int done = 1;
-	if (c->name) {          // getpeername/getsockname: copy the name and its length
+	if (c->fixed) {         // poll: the real process's revents
+		if (ret >= 0)
+			poke(t->pid, t->held.buf, c->d, c->fixed < t->held.len ? c->fixed : t->held.len);
+	} else if (c->name) {   // getpeername/getsockname/getsockopt: copy the value and its length
 		socklen_t room = 0;
 		peek(t->pid, t->held.alen, &room, sizeof(room));
 		if (ret == 0) {
@@ -642,6 +646,15 @@ static void try_feed(struct pair *pr)
 }
 
 // ---------------------------------------------------------------- syscall entry
+
+static int is_poll(long nr)
+{
+#ifdef SYS_poll
+	if (nr == SYS_poll)
+		return 1;
+#endif
+	return nr == SYS_ppoll;
+}
 
 static int is_write_open(long flags) { return (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)) != 0; }
 
@@ -821,8 +834,20 @@ static void on_entry(struct proc *p)
 			try_match(pr);
 			return;                 // stays stopped until matched
 		}
+		// Results the twin cannot get itself (its socket never connected):
+		// poll results and socket options are replayed to it.
+		if (is_poll(nr) || (nr == SYS_getsockopt && fdkind(p->pid, fd) == 'S')) {
+			p->exit_act = X_CAPTURE;
+			p->cap_alen = is_poll(nr) ? 0 : r_arg(&r, 4);
+			p->cap_fixed = is_poll(nr) ? r_arg(&r, 1) * 8 : 0;
+			p->cap_buf = r_arg(&r, is_poll(nr) ? 0 : 3);
+			p->cap_key = is_poll(nr) ? -200 : 3000 + fd;
+			resume_exit(p->pid);
+			return;
+		}
 		if (nr == SYS_getpeername || nr == SYS_getsockname) {
 			p->exit_act = X_CAPTURE;
+			p->cap_fixed = 0;
 			p->cap_buf = r_arg(&r, 1);
 			p->cap_alen = r_arg(&r, 2);
 			p->cap_key = (nr == SYS_getpeername ? 1000 : 2000) + fd;
@@ -832,6 +857,7 @@ static void on_entry(struct proc *p)
 		if (inbound && (nr == SYS_getrandom || fdkind(p->pid, fd) != 'F')) {
 			p->exit_act = X_CAPTURE;
 			p->cap_alen = 0;
+			p->cap_fixed = 0;
 			p->cap_buf = r_arg(&r, nr == SYS_getrandom ? 0 : 1);
 			p->cap_key = nr == SYS_getrandom ? -100 : fd;
 			resume_exit(p->pid);
@@ -887,6 +913,17 @@ static void on_entry(struct proc *p)
 					ret += iv[i].iov_len;
 		}
 		skip(p, &r, ret);
+		return;
+	}
+	if (is_poll(nr) || (nr == SYS_getsockopt && fdkind(p->pid, fd) == 'S')) {
+		memset(&p->held, 0, sizeof(p->held));
+		p->held.kind = OP_READ;
+		p->held.fd = is_poll(nr) ? -200 : 3000 + fd;
+		p->held.buf = r_arg(&r, is_poll(nr) ? 0 : 3);
+		p->held.alen = is_poll(nr) ? 0 : r_arg(&r, 4);
+		p->held.len = is_poll(nr) ? r_arg(&r, 1) * 8 : 0;
+		clock_gettime(CLOCK_MONOTONIC, &p->held.since);
+		try_feed(pr);
 		return;
 	}
 	if (nr == SYS_getpeername || nr == SYS_getsockname) {
@@ -956,7 +993,11 @@ static void on_exit_stop(struct proc *p)
 		struct chunk *c = calloc(1, sizeof(*c));
 		c->ret = ret;
 		c->key = p->cap_key;
-		if (p->cap_alen) {
+		if (p->cap_fixed) {
+			c->fixed = p->cap_fixed > 65536 ? 65536 : p->cap_fixed;
+			c->d = malloc(c->fixed);
+			peek(p->pid, p->cap_buf, c->d, c->fixed);
+		} else if (p->cap_alen) {
 			c->name = 1;
 			peek(p->pid, p->cap_alen, &c->alen, sizeof(c->alen));
 			size_t n = c->alen > 128 ? 128 : c->alen;
@@ -1077,7 +1118,7 @@ static void on_gone(pid_t pid, int status)
 			logev("\"ev\":\"real_exit\",\"pid\":%d,\"sends_allowed\":%d", pid, pr->sends_ok);
 		} else if (p->role == TWIN) {
 			pr->alive_t = 0;
-			logev("\"ev\":\"twin_exit\",\"pid\":%d", pid);
+			logev("\"ev\":\"twin_exit\",\"pid\":%d,\"status\":%d", pid, status);
 			drop(pid);
 			try_match(pr);
 			return;
@@ -1091,12 +1132,12 @@ static int install_filter(void)
 	static const long traced[] = {
 		SYS_openat, SYS_connect, SYS_sendto, SYS_sendmsg, SYS_write, SYS_writev,
 		SYS_read, SYS_recvfrom, SYS_getrandom, SYS_clone, SYS_clone3,
-		SYS_getpeername, SYS_getsockname,
+		SYS_getpeername, SYS_getsockname, SYS_getsockopt, SYS_ppoll,
 		SYS_copy_file_range, SYS_sendfile, SYS_splice, SYS_tee,
 		SYS_unlinkat, SYS_renameat2, SYS_mkdirat, SYS_fchmodat, SYS_symlinkat,
 		SYS_linkat, SYS_truncate, SYS_ftruncate, SYS_kill, SYS_tgkill,
 #ifdef SYS_open
-		SYS_open, SYS_fork, SYS_vfork, SYS_unlink, SYS_rename, SYS_mkdir,
+		SYS_poll, SYS_open, SYS_fork, SYS_vfork, SYS_unlink, SYS_rename, SYS_mkdir,
 		SYS_rmdir, SYS_chmod, SYS_symlink, SYS_link,
 #endif
 	};
