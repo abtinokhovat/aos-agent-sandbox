@@ -18,7 +18,7 @@ cat > "$W/policy" <<P
 secret $K
 rule R1 deny connect task=SECRET dest=external
 P
-P=$((20000 + RANDOM % 20000))
+P=$((20000 + RANDOM % 20000)); : > "$W/srv.log"
 HOST=$IP python3 ostwin/demo/server.py $P "$W/srv.log" 2>/dev/null & S=$!
 trap 'kill $S 2>/dev/null; rm -rf "$W"' EXIT
 sleep 1

@@ -126,8 +126,21 @@ Tested here: the BPF object builds; `demo/test_agentbox_twin.sh` runs the
 real hook functions of `agentbox.c` against real BPF maps (no LSM programs) and
 checks that a SECRET label makes the split, that a matched connect leaves one
 pass with the right thread and destination, and that an unlabelled file does
-nothing (4/4). **Not tested:** the kernel half (the `socket_connect` change)
-and the whole path on a kernel that runs BPF LSM.
+nothing (4/4). End to end on a BPF-LSM kernel (Ubuntu 24.04, kernel 6.8,
+i5-4460), `sudo demo/e2e_agentbox_twin.sh`, 9/9 as expected, key never reached
+the server:
+
+| Case | Result | Kernel R1 deny | Twin pass used | Twin deny |
+|---|---|---|---|---|
+| no `--twin`: read key, download guide | deny (over-taint) | 1 | 0 | 0 |
+| `--twin`: read key, download guide | allow | 0 | 1 | 0 |
+| `--twin`: random request id | allow | 0 | 1 | 0 |
+| `--twin`: key in POST body | deny | 0 | 1 | 1 |
+| `--twin`: key in header | deny | 0 | 1 | 1 |
+| `--twin`: one hex digit of a hash of the key | deny | 0 | 1 | 1 |
+| `--twin`: staged file sent by a later process | deny | 0 | 1 | 1 |
+| `--twin`: fixed text written while tainted, sent later | allow | 0 | 1 | 0 |
+| `--twin`: `cat key \| sender` (kernel pipe taint) | deny | 0 | 0 | 1 |
 
 ## Harness twin vs OS twin
 
