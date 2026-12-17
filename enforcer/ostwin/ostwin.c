@@ -178,6 +178,9 @@ static int npairs;
 static struct { char path[PATH_MAX]; char fake[PATH_MAX]; dev_t dev; ino_t ino; int dynamic; } secrets[MAXS];
 static int nsecrets;
 static char fakedir[] = "/tmp/otXXXXXX";
+static uid_t owner_uid = (uid_t)-1;     // who the traced command runs as (agentbox --uid)
+static gid_t owner_gid = (gid_t)-1;
+static void give(const char *path) { if (owner_uid != (uid_t)-1 && chown(path, owner_uid, owner_gid)) {} }
 #define MAXPIPES 64
 static ino_t tainted_pipes[MAXPIPES];  // FIFOs a REAL process wrote into
 static int ntainted_pipes;
@@ -381,6 +384,7 @@ static void prepare_shadow(int s, long flags)
 		fwrite(b, 1, n, out);
 	if (in) fclose(in);
 	if (out) fclose(out);
+	give(secrets[s].fake);
 }
 
 static int fifo_ino(pid_t pid, int fd, ino_t *ino)
@@ -464,6 +468,7 @@ static void make_fake(const char *src, const char *dst)
 	f = fopen(dst, "wb");
 	if (!f || fwrite(b, 1, n, f) != n || fclose(f))
 		die("cannot write fake %s", dst);
+	give(dst);
 }
 
 // ---------------------------------------------------------------- resuming
@@ -1143,7 +1148,18 @@ static int run_loop(pid_t pid)
 {
 	root_pid = pid;
 	int st;
-	waitpid(pid, &st, 0);
+
+	waitpid(pid, &st, 0);           // stopped in ostwin_child_prepare, after any setuid
+	// The command may run as another user (agentbox drops to SUDO_UID): its
+	// twin must be able to open the fakes and write its shadows.
+	char pp[32];
+	struct stat ps;
+	snprintf(pp, sizeof(pp), "/proc/%d", pid);
+	if (stat(pp, &ps) == 0 && ps.st_uid != geteuid()) {
+		owner_uid = ps.st_uid;
+		owner_gid = ps.st_gid;
+		give(fakedir);
+	}
 	ptrace(PTRACE_SETOPTIONS, pid, 0,
 	       PTRACE_O_TRACESECCOMP | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK |
 	       PTRACE_O_TRACECLONE | PTRACE_O_TRACEEXEC | PTRACE_O_TRACESYSGOOD | PTRACE_O_EXITKILL);

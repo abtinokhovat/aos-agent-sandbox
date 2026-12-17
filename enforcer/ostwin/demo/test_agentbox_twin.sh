@@ -5,7 +5,7 @@ set -u
 cd "$(dirname "$0")/../.."
 cc -O2 -Wall -Wno-format-truncation -Wno-unused-function -o /tmp/test_agentbox_twin \
    ostwin/test_agentbox_twin.c ostwin/ostwin-core.o -lbpf -lelf -lz || exit 1
-W=$(mktemp -d); K=$W/token; echo "ghp_R3alT0kenAbCdEf0123456789xyz" > "$K"
+W=$(mktemp -d); chmod 755 "$W"; K=$W/token; echo "ghp_R3alT0kenAbCdEf0123456789xyz" > "$K"; chmod 644 "$K"
 P=$((20000 + RANDOM % 20000))
 python3 ostwin/demo/server.py $P "$W/srv.log" 2>/dev/null & S=$!
 trap 'kill $S; rm -rf "$W"' EXIT

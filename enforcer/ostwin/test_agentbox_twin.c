@@ -28,6 +28,8 @@ int main(int argc, char **argv)
 	ostwin_hooks.connect_pass = twin_connect_pass;
 	pid_t child = fork();
 	if (child == 0) {
+		if (getenv("TEST_UID") && (setgid(atoi(getenv("TEST_UID"))) || setuid(atoi(getenv("TEST_UID")))))
+			_exit(126);
 		ostwin_child_prepare();
 		execvp(argv[3], argv + 3);
 		_exit(127);
