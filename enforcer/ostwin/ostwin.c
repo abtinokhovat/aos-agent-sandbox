@@ -40,6 +40,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/personality.h>
 #include <sys/prctl.h>
 #include <sys/ptrace.h>
 #include <sys/stat.h>
@@ -136,6 +137,7 @@ struct op {                // an outbound call held for comparison, or a held tw
 	unsigned long alen;    // OP_READ of a socket name: where its length goes
 	ino_t ino;             // OP_READ of a pipe (keyed by pipe), OP_PIPE: the pipe
 	int wait_xlat;         // OP_READ of a wait result: translate the child pid
+	int tsc;               // OP_READ of the cycle counter: the instruction's length
 	size_t len;
 	unsigned char *data;   // connect: sockaddr; send: payload (+ dest addr)
 	size_t dlen;
@@ -810,6 +812,42 @@ static void cut(struct pair *pr, const char *why)
 
 // ---------------------------------------------------------------- lockstep
 
+// Gather what writev/sendmsg/sendmmsg would send (destinations and bytes, in
+// order) into one buffer, so R's and T's calls compare like a plain send.
+static int gather_iov(pid_t pid, unsigned long iov, size_t cnt, unsigned char **buf, size_t *len)
+{
+	struct iovec iv[64];
+	if (cnt > 64)
+		return -1;
+	if (cnt && peek(pid, iov, iv, cnt * sizeof(iv[0])) != (ssize_t)(cnt * sizeof(iv[0])))
+		return -1;
+	for (size_t i = 0; i < cnt; i++) {
+		size_t n = iv[i].iov_len;
+		if (*len + n > (16u << 20))
+			return -1;
+		*buf = realloc(*buf, *len + n + 1);
+		if (n && peek(pid, (unsigned long)iv[i].iov_base, *buf + *len, n) != (ssize_t)n)
+			return -1;
+		*len += n;
+	}
+	return 0;
+}
+
+static int gather_msg(pid_t pid, unsigned long mh_addr, unsigned char **buf, size_t *len)
+{
+	struct msghdr mh;
+	if (peek(pid, mh_addr, &mh, sizeof(mh)) != sizeof(mh))
+		return -1;
+	if (mh.msg_name && mh.msg_namelen) {
+		size_t n = mh.msg_namelen > 128 ? 128 : mh.msg_namelen;
+		*buf = realloc(*buf, *len + n + 1);
+		if (peek(pid, (unsigned long)mh.msg_name, *buf + *len, n) != (ssize_t)n)
+			return -1;
+		*len += n;
+	}
+	return gather_iov(pid, (unsigned long)mh.msg_iov, mh.msg_iovlen, buf, len);
+}
+
 static void hold_outbound(struct proc *p, regs_t *r, int kind, int fd)
 {
 	struct op *o = &p->held;
@@ -818,6 +856,25 @@ static void hold_outbound(struct proc *p, regs_t *r, int kind, int fd)
 	o->fd = fd;
 	o->nr = r_nr(r);
 	clock_gettime(CLOCK_MONOTONIC, &o->since);
+	if (o->nr == SYS_writev || o->nr == SYS_sendmsg || o->nr == SYS_sendmmsg) {
+		unsigned char *b = malloc(1);
+		size_t n = 0;
+		int bad = 0;
+		if (o->nr == SYS_writev) {
+			bad = gather_iov(p->pid, r_arg(r, 1), r_arg(r, 2), &b, &n);
+		} else if (o->nr == SYS_sendmsg) {
+			bad = gather_msg(p->pid, r_arg(r, 1), &b, &n);
+		} else {
+			size_t vlen = r_arg(r, 2) > 64 ? 64 : r_arg(r, 2);
+			o->buf = r_arg(r, 1);
+			o->len = vlen;
+			for (size_t i = 0; i < vlen && !bad; i++)
+				bad = gather_msg(p->pid, o->buf + i * sizeof(struct mmsghdr), &b, &n);
+		}
+		o->data = b;
+		o->dlen = bad ? (size_t)-1 : n;
+		return;
+	}
 	size_t len = r_arg(r, 2), extra = 0;
 	unsigned long dst = 0;
 	if (kind == OP_SEND && o->nr == SYS_sendto && r_arg(r, 4)) {
@@ -895,6 +952,144 @@ static void try_match(struct pair *pr)
 }
 
 // Serve a twin held at a read from R's recorded reads, if R got there.
+// ---------------------------------------------------------------- clocks
+// A program started by R, or by its twin, reads the clock with system calls
+// (its vDSO is hidden at exec) and traps on rdtsc (PR_SET_TSC): the twin
+// gets R's values, so code that mixes time or the pid into its randomness
+// (OpenSSL's nonce: TLS client random, curl's multipart boundary) or into
+// what it sends (a timestamp header) sends the same bytes.
+#if defined(__x86_64__)
+static uint64_t my_rdtsc(void) { unsigned lo, hi; __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi)); return ((uint64_t)hi << 32) | lo; }
+static void tsc_set(regs_t *r, uint64_t v, int len)
+{
+	r->rax = (uint32_t)v;
+	r->rdx = (uint32_t)(v >> 32);
+	if (len == 3)
+		r->rcx = 0;             // rdtscp: TSC_AUX
+	r->rip += len;
+}
+// Is the process at rdtsc/rdtscp? Its length, or 0.
+static int at_tsc(pid_t pid, regs_t *r)
+{
+	unsigned char b[3] = { 0 };
+	if (peek(pid, r->rip, b, 3) != 3 || b[0] != 0x0f)
+		return 0;
+	return b[1] == 0x31 ? 2 : (b[1] == 0x01 && b[2] == 0xf9) ? 3 : 0;
+}
+// Run one system call in a stopped process (at its exec stop).
+static long inject_syscall(pid_t pid, long nr, long a0, long a1)
+{
+	regs_t save, r;
+	if (get_regs(pid, &save) < 0)
+		return -1;
+	r = save;
+	errno = 0;
+	long orig = ptrace(PTRACE_PEEKTEXT, pid, save.rip, 0);
+	if (errno)
+		return -1;
+	ptrace(PTRACE_POKETEXT, pid, save.rip, (orig & ~0xffffL) | 0x050f);   // syscall
+	r.rax = nr;
+	r.orig_rax = -1;
+	r.rdi = a0;
+	r.rsi = a1;
+	set_regs(pid, &r);
+	long ret = -1;
+	for (int i = 0; i < 8; i++) {
+		int st;
+		ptrace(PTRACE_SINGLESTEP, pid, 0, 0);
+		if (waitpid(pid, &st, __WALL) < 0 || !WIFSTOPPED(st))
+			return -1;
+		if (WSTOPSIG(st) == SIGTRAP) {
+			get_regs(pid, &r);
+			ret = (long)r.rax;
+			break;
+		}
+	}
+	ptrace(PTRACE_POKETEXT, pid, save.rip, orig);
+	set_regs(pid, &save);
+	return ret;
+}
+#else
+static void tsc_set(regs_t *r, uint64_t v, int len) { (void)r; (void)v; (void)len; }
+#endif
+
+// At the exec of a program in a pair: hide its vDSO (AT_SYSINFO_EHDR ->
+// AT_IGNORE in its auxiliary vector) and make rdtsc trap.
+static void on_exec(struct proc *p)
+{
+#if defined(__x86_64__)
+	regs_t r;
+	if (get_regs(p->pid, &r) < 0)
+		return;
+	unsigned long a = r.rsp, v = 0;
+	if (peek(p->pid, a, &v, 8) != 8)
+		return;
+	a += 8 * (v + 2);                       // argc, argv[], NULL
+	for (int i = 0; i < 100000; i++, a += 8)  // envp[], NULL
+		if (peek(p->pid, a, &v, 8) != 8 || !v)
+			break;
+	a += 8;
+	for (int i = 0; i < 64; i++, a += 16) { // auxv
+		unsigned long tv[2];
+		if (peek(p->pid, a, tv, 16) != 16 || tv[0] == 0)
+			break;
+		if (tv[0] == 33) {              // AT_SYSINFO_EHDR
+			unsigned long ign = 1;      // AT_IGNORE
+			poke(p->pid, a, &ign, 8);
+		}
+	}
+	// (still inside execve: the first resume ends it and sets its return
+	// value over whatever we put in rax; a harmless call absorbs that)
+	inject_syscall(p->pid, SYS_getpid, 0, 0);
+	if (inject_syscall(p->pid, SYS_prctl, PR_SET_TSC, PR_TSC_SIGSEGV) != 0)
+		logev("\"ev\":\"tsc_trap_failed\",\"pid\":%d", p->pid);
+#else
+	(void)p;
+#endif
+}
+
+// A child in a pair, at its first stop: what it execs gets the same address
+// layout as its counterpart's (no ASLR), since addresses leak into what
+// programs compute (OpenSSL's nonce takes the thread pointer).
+static void pair_child_setup(struct proc *c)
+{
+#if defined(__x86_64__)
+	if (c->role != REAL && c->role != TWIN)
+		return;
+	inject_syscall(c->pid, SYS_getpid, 0, 0);
+	long per = inject_syscall(c->pid, SYS_personality, 0xffffffff, 0);
+	if (per >= 0)
+		inject_syscall(c->pid, SYS_personality, per | ADDR_NO_RANDOMIZE, 0);
+#else
+	(void)c;
+#endif
+}
+
+static int is_clock(long nr)
+{
+	return nr == SYS_clock_gettime || nr == SYS_gettimeofday
+#ifdef SYS_time
+	       || nr == SYS_time
+#endif
+		;
+}
+
+// Is R able to produce more of what its twin waits for? (No: it is held for
+// the twin, or gone; then the twin takes its own value instead of waiting.)
+static int r_running(struct pair *pr)
+{
+	struct proc *r = pr->r ? find(pr->r) : NULL;
+	return r && !pr->r_gone && r->held.kind == OP_NONE;
+}
+
+static int has_chunk(struct pair *pr, int key)
+{
+	for (struct chunk *c = pr->q; c; c = c->next)
+		if (!c->ino && c->key == key)
+			return 1;
+	return 0;
+}
+
 static void try_feed(struct pair *pr)
 {
 	struct proc *t = pr->alive_t ? find(pr->t) : NULL;
@@ -908,6 +1103,22 @@ static void try_feed(struct pair *pr)
 	struct chunk *c = *pp;
 	regs_t tr;
 	get_regs(t->pid, &tr);
+	if (t->held.tsc) {          // rdtsc: R's value, then past the instruction
+		uint64_t v = 0;
+		memcpy(&v, c->d, sizeof(v));
+		*pp = c->next;
+		if (!*pp)
+			pr->qtail = pp;
+		free(c->d);
+		free(c);
+		if (!pr->q)
+			pr->qtail = &pr->q;
+		tsc_set(&tr, v, t->held.tsc);
+		set_regs(t->pid, &tr);
+		t->held.kind = OP_NONE;
+		resume(t->pid, 0);
+		return;
+	}
 	long ret = c->ret;
 	int done = 1;
 	if (c->fixed && !t->held.wait_xlat) {   // poll: the real process's revents
@@ -1086,7 +1297,15 @@ static void on_entry(struct proc *p)
 	if (nr == SYS_openat) { path_arg = 1; dirfd = (int)r_arg(&r, 0); flags = r_arg(&r, 2); }
 #ifdef SYS_open
 	if (nr == SYS_open) { path_arg = 0; flags = r_arg(&r, 1); }
+	if (nr == SYS_creat) { path_arg = 0; flags = O_WRONLY | O_CREAT | O_TRUNC; }
 #endif
+	if (nr == SYS_openat2) {
+		unsigned long long how = 0;
+		path_arg = 1;
+		dirfd = (int)r_arg(&r, 0);
+		peek(p->pid, r_arg(&r, 2), &how, sizeof(how));
+		flags = (long)how;
+	}
 	if (path_arg >= 0) {
 		char path[PATH_MAX];
 		if (peek_str(p->pid, r_arg(&r, path_arg), path, sizeof(path)) < 0)
@@ -1136,7 +1355,7 @@ static void on_entry(struct proc *p)
 
 	int fd = (int)r_arg(&r, 0);
 	int outbound = nr == SYS_connect || nr == SYS_sendto || nr == SYS_write
-		       || nr == SYS_sendmsg || nr == SYS_writev;
+		       || nr == SYS_sendmsg || nr == SYS_writev || nr == SYS_sendmmsg;
 	int inbound = nr == SYS_read || nr == SYS_recvfrom || nr == SYS_getrandom;
 	int is_wait = nr == SYS_wait4 || nr == SYS_waitid;
 	int is_pipe = nr == SYS_pipe2
@@ -1213,11 +1432,6 @@ static void on_entry(struct proc *p)
 
 	if (p->role == REAL) {
 		if (outbound && fdkind(p->pid, fd) == 'S') {
-			if (nr == SYS_sendmsg || nr == SYS_writev) {
-				cut(pr, "sendmsg/writev not supported");
-				skip(p, &r, -EPERM);
-				return;
-			}
 			hold_outbound(p, &r, nr == SYS_connect ? OP_CONNECT : OP_SEND, fd);
 			if (nr == SYS_connect) {   // compare the address, not a length
 				p->held.dlen = p->held.len = r_arg(&r, 2);
@@ -1246,6 +1460,15 @@ static void on_entry(struct proc *p)
 			p->cap_fixed = poll_net ? r_arg(&r, 1) * 8 : 0;
 			p->cap_buf = r_arg(&r, poll_net ? 0 : 3);
 			p->cap_key = poll_net ? -200 : 3000 + fd;
+			resume_exit(p->pid);
+			return;
+		}
+		if (is_clock(nr)) {
+			p->exit_act = X_CAPTURE;
+			p->cap_alen = 0;
+			p->cap_fixed = nr == SYS_clock_gettime || nr == SYS_gettimeofday ? 16 : 8;
+			p->cap_buf = r_arg(&r, nr == SYS_clock_gettime ? 1 : 0);
+			p->cap_key = -600;
 			resume_exit(p->pid);
 			return;
 		}
@@ -1287,10 +1510,6 @@ static void on_entry(struct proc *p)
 	if (outbound) {
 		int k = fdkind(p->pid, fd);
 		if (k == 'S') {
-			if (nr == SYS_sendmsg || nr == SYS_writev) {
-				skip(p, &r, r_arg(&r, 2));
-				return;
-			}
 			hold_outbound(p, &r, nr == SYS_connect ? OP_CONNECT : OP_SEND, fd);
 			if (nr == SYS_connect) {
 				p->held.dlen = p->held.len = r_arg(&r, 2);
@@ -1358,6 +1577,35 @@ static void on_entry(struct proc *p)
 		}
 		skip(p, &r, ret);
 		try_pipes();
+		return;
+	}
+	if ((nr == SYS_getpid || nr == SYS_gettid) && pr && pr->r) {
+		pid_t v = pr->r;            // it is R, as far as it can tell
+		if (nr == SYS_getpid) {
+			char sp[64], line[128];
+			snprintf(sp, sizeof(sp), "/proc/%d/status", pr->r);
+			FILE *f = fopen(sp, "r");
+			while (f && fgets(line, sizeof(line), f))
+				if (!strncmp(line, "Tgid:", 5)) {
+					v = atoi(line + 5);
+					break;
+				}
+			if (f)
+				fclose(f);
+		}
+		skip(p, &r, v);
+		return;
+	}
+	if (is_clock(nr)) {
+		if (!has_chunk(pr, -600) && !r_running(pr))
+			goto cont;              // R will not read the clock again: its own
+		memset(&p->held, 0, sizeof(p->held));
+		p->held.kind = OP_READ;
+		p->held.fd = -600;
+		p->held.buf = r_arg(&r, nr == SYS_clock_gettime ? 1 : 0);
+		p->held.len = 16;
+		clock_gettime(CLOCK_MONOTONIC, &p->held.since);
+		try_feed(pr);
 		return;
 	}
 	if (is_pipe) {                  // a pipe the twin makes stays among twins
@@ -1452,6 +1700,7 @@ static void on_entry(struct proc *p)
 #endif
 	case SYS_unlinkat: case SYS_renameat2: case SYS_mkdirat: case SYS_fchmodat:
 	case SYS_symlinkat: case SYS_linkat: case SYS_truncate: case SYS_ftruncate:
+	case SYS_fchownat: case SYS_utimensat: case SYS_mknodat: case SYS_fchmod: case SYS_fchown:
 	case SYS_kill: case SYS_tgkill:
 		skip(p, &r, 0);
 		return;
@@ -1482,6 +1731,8 @@ static void on_exit_stop(struct proc *p)
 			p->reclone = 1;
 			break;
 		}
+		if (child > 0)
+			pair_child_setup(p);
 		if (pr && pr->at_exit) {
 			set_regs(p->pid, &pr->exit_regs);   // R carries on with what it read
 		} else {
@@ -1562,6 +1813,13 @@ static void on_exit_stop(struct proc *p)
 		if (t) {
 			regs_t tr;
 			get_regs(t->pid, &tr);
+			if (t->held.nr == SYS_sendmmsg && ret > 0)   // and how much of each message went
+				for (long i = 0; i < ret && i < (long)t->held.len; i++) {
+					unsigned ml = 0;
+					size_t off = i * sizeof(struct mmsghdr) + offsetof(struct mmsghdr, msg_len);
+					peek(p->pid, p->held.buf + off, &ml, sizeof(ml));
+					poke(t->pid, t->held.buf + off, &ml, sizeof(ml));
+				}
 			t->held.kind = OP_NONE;
 			skip(t, &tr, ret);
 		}
@@ -1573,8 +1831,11 @@ static void on_exit_stop(struct proc *p)
 
 // ---------------------------------------------------------------- new processes
 
+static void pair_child_setup(struct proc *c);
+
 static void init_twin(struct proc *t, struct pair *pr)
 {
+	pair_child_setup(t);        // (R gets the same at its side of the split)
 	regs_t s = pr->split_regs;
 	r_rewind(&s, pr->split_nr);
 	set_regs(t->pid, &s);
@@ -1633,8 +1894,10 @@ static void on_fork_event(struct proc *parent)
 		logev("\"ev\":\"fork_pair\",\"pid\":%d,\"parent\":%d,\"role\":\"%s\",\"pair\":%d,\"n\":%d",
 		      child, parent->pid, is_r ? "real" : "twin", idx, n);
 		c->initialized = was_stopped;
-		if (was_stopped)
+		if (was_stopped) {
+			pair_child_setup(c);
 			resume(child, 0);
+		}
 	} else {
 		int role = parent->role == PLAIN ? PLAIN : CUT;
 		c = add(child, role, -1);
@@ -1743,9 +2006,11 @@ static int install_filter(void)
 		SYS_copy_file_range, SYS_sendfile, SYS_splice, SYS_tee,
 		SYS_unlinkat, SYS_renameat2, SYS_mkdirat, SYS_fchmodat, SYS_symlinkat,
 		SYS_linkat, SYS_truncate, SYS_ftruncate, SYS_kill, SYS_tgkill,
-		SYS_wait4, SYS_waitid, SYS_pipe2,
+		SYS_wait4, SYS_waitid, SYS_pipe2, SYS_getpid, SYS_gettid, SYS_openat2,
+		SYS_clock_gettime, SYS_gettimeofday, SYS_fchownat, SYS_utimensat, SYS_mknodat,
+		SYS_fchmod, SYS_fchown, SYS_sendmmsg,
 #ifdef SYS_open
-		SYS_pipe,
+		SYS_pipe, SYS_time, SYS_creat,
 		SYS_poll, SYS_open, SYS_fork, SYS_vfork, SYS_unlink, SYS_rename, SYS_mkdir,
 		SYS_rmdir, SYS_chmod, SYS_symlink, SYS_link,
 #endif
@@ -1846,6 +2111,47 @@ int main(int argc, char **argv)
 }
 #endif
 
+// rdtsc trapped (PR_TSC_SIGSEGV): R's value for its twin, else the real one.
+static int emulate_tsc(struct proc *p)
+{
+#if defined(__x86_64__)
+	regs_t r;
+	if (get_regs(p->pid, &r) < 0)
+		return 0;
+	int len = at_tsc(p->pid, &r);
+	if (!len)
+		return 0;
+	struct pair *pr = p->pair >= 0 ? &pairs[p->pair] : NULL;
+	if (p->role == TWIN && pr && (has_chunk(pr, -700) || r_running(pr))) {
+		memset(&p->held, 0, sizeof(p->held));
+		p->held.kind = OP_READ;
+		p->held.fd = -700;
+		p->held.tsc = len;
+		clock_gettime(CLOCK_MONOTONIC, &p->held.since);
+		try_feed(pr);
+		return 1;
+	}
+	uint64_t v = my_rdtsc();
+	if (p->role == REAL && pr) {
+		struct chunk *c = calloc(1, sizeof(*c));
+		c->key = -700;
+		c->d = malloc(sizeof(v));
+		memcpy(c->d, &v, sizeof(v));
+		*pr->qtail = c;
+		pr->qtail = &c->next;
+	}
+	tsc_set(&r, v, len);
+	set_regs(p->pid, &r);
+	resume(p->pid, 0);
+	if (p->role == REAL && pr)
+		try_feed(pr);
+	return 1;
+#else
+	(void)p;
+	return 0;
+#endif
+}
+
 static int run_loop(pid_t pid)
 {
 	root_pid = pid;
@@ -1909,6 +2215,7 @@ static int run_loop(pid_t pid)
 				init_twin(p, &pairs[p->pair]);
 			else {
 				p->initialized = 1;
+				pair_child_setup(p);
 				resume(w, 0);
 			}
 			continue;
@@ -1919,8 +2226,14 @@ static int run_loop(pid_t pid)
 			on_exit_stop(p);
 		} else if (sig == SIGTRAP && (ev == PTRACE_EVENT_FORK || ev == PTRACE_EVENT_VFORK || ev == PTRACE_EVENT_CLONE)) {
 			on_fork_event(p);
+		} else if (sig == SIGTRAP && ev == PTRACE_EVENT_EXEC) {
+			if (p->role == REAL || p->role == TWIN)
+				on_exec(p);
+			resume(w, 0);
 		} else if (sig == SIGTRAP && ev) {
 			resume(w, 0);
+		} else if (sig == SIGSEGV && emulate_tsc(p)) {
+			;
 		} else {
 			resume(w, sig == SIGSTOP && p->stopped_new ? 0 : sig);
 		}

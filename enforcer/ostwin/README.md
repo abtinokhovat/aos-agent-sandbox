@@ -25,8 +25,9 @@ so also in Docker Desktop.
    supervisor turns that `openat` into a `clone` (it changes the syscall
    number at the stop), then rewinds both copies to run the `openat` again.
    The original is **R**; the copy **T** gets its path rewritten to a
-   format-preserving fake (letter/digit runs of 8+ scrambled class by class,
-   same length). Everything before the read is shared, so nothing before it
+   format-preserving fake (the harness twin's generator, ported: secret-looking
+   tokens scrambled class by class, base64 `user:password` faked inside, key
+   names and structure kept, same length). Everything before the read is shared, so nothing before it
    can differ.
 3. **Lockstep at the boundary.** After the split, R's `connect`, `send`,
    `sendto` and `write` on sockets are held until T reaches its matching call.
@@ -42,8 +43,21 @@ so also in Docker Desktop.
      mkdir, chmod, kill.
 5. **Taint carries on.** A file R writes after the split becomes a secret
    whose fake is T's shadow of it, so a *later* process that sends it is split
-   and compared too. A process reading a pipe R wrote into has no twin and is
-   cut off (agentbox R1 behaviour). Children and threads of R are cut off too.
+   and compared too.
+6. **Process trees.** The n-th child (or thread) R starts and the n-th child T
+   starts are a pair of their own, compared the same way. A plain process
+   that reads a pipe a tainted process wrote into is split at that read's
+   exit (a clone injected there): R keeps what it read, T reads again and
+   gets what the writers' twins wrote into the pipe instead. So
+   `S=$(awk … key); curl …`, `cat key | sender` and `xargs -P4 curl` are
+   twinned, not cut off. Pipes T makes stay among twins; `wait4`/`waitid` for
+   children only R has are answered from R.
+7. **Same nondeterminism on both sides.** Programs a pair starts get the same
+   address layout (no ASLR for them), read the clock through system calls
+   (their vDSO is hidden at exec) and trap on `rdtsc` (`PR_SET_TSC`); T gets
+   R's clock, cycle counter, pid, random bytes, poll results and local-socket
+   results. With that, curl's TLS handshake and multipart boundary and a
+   `date` timestamp come out the same in both.
 
 ## Results (`demo/run.sh`, x86_64, Python 3.12 and 3.13, OpenSSL 3)
 
@@ -58,8 +72,8 @@ so also in Docker Desktop.
 | **TLS** key in header | deny | deny | ciphertext differs where the plaintext does |
 | copy key to a file, a later process sends the file | deny | deny | the file is tainted; the later process's twin reads T's shadow |
 | write fixed text after reading the key, later send it | allow | allow | the over-taint case agentbox's labels would block |
-| `cat key \| sender` | deny | deny | pipe from a tainted process: no twin, cut off |
-| timestamp in the request | (false positive) | deny | clocks come from the vDSO, not a syscall, so they are not replicated |
+| `cat key \| sender` | deny | deny | the sender is split at its pipe read; its twin reads the fake |
+| timestamp in the request | (false positive) | deny | a process split at an open keeps its vDSO clock; programs a pair *starts* get R's clock (CredFlow `timestamp` passes) |
 
 The real key never reached the server in any case. The exfil POST's headers
 did go out before its body was denied (bytes before the first difference are
@@ -78,14 +92,13 @@ make every TLS step a (fail-safe) false positive.
 
 ## What is not done
 
-- **Threads and children of a split process** are cut off from the network,
-  not twinned. Twinning a process tree needs the split to cover the tree
-  (CRIU-style), which is the next big step.
-- **poll/select/epoll** on T's unconnected socket are not replicated, so
-  programs with non-blocking sockets (curl, most event loops) diverge and are
-  denied. `sendmsg`/`writev` on sockets are denied for R.
-- **Clocks** (vDSO) are not replicated: a timestamp after the split is a
-  false positive. Fix: replicate `clock_gettime` with the vDSO disabled.
+- **Pairing is by fork order.** Children started in a different order on the
+  two sides (a race) are compared with the wrong partner: fail-safe deny.
+- **select/epoll** are not replicated (poll/ppoll are). `sendmsg`/`writev`
+  on network sockets are denied for R.
+- **Clocks of a process split at an open** still come from its vDSO (only
+  programs a pair starts get the syscall clock). **ASLR is off** for programs
+  a pair starts, the price of equal address-dependent randomness.
 - **Shared memory and mmap'd writes** are not isolated in T.
 - **One process sees one split**; secrets are matched by inode (static) or
   path (files written after the split).
@@ -149,7 +162,7 @@ the server:
 | Unit | a whole bash step, re-run from the start | one process, forked at the secret read |
 | Shared prefix | none: R and T run everything twice | everything before the read |
 | Isolation | overlays + network namespaces + broker | ptrace: T's writes shadowed, its I/O answered from R |
-| Nondeterminism | noise filter (`--noise`), a second real run | randomness replicated at `getrandom` |
+| Nondeterminism | noise filter (`--noise`), a second real run | replicated: `getrandom`, clock, `rdtsc`, pid, address layout |
 | TLS | terminated by the broker with a session CA | compared as ciphertext, thanks to replicated randomness |
-| Process trees, threads | yes | no (cut off) |
+| Process trees, threads | yes | yes (paired by fork order; pipe readers split at the read) |
 | Needs | root, BPF LSM, netns | nothing (unprivileged ptrace) |
