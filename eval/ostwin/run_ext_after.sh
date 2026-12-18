@@ -3,7 +3,7 @@
 # after the main eval/ostwin/run.sh has finished, so the two never share the CPU and timings stay fair.
 # The other systems' results for these suites are already in eval/results/ext/ (same cases, same images).
 #
-#   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES] [CASES]   (writes eval/results/ostwin-ext/<stamp>/)
+#   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES] [CASES|-] [v2|v3|none|FILE]   (writes eval/results/ostwin-ext/<stamp>/)
 #   SUITES: comma list of agenttrust,redcode,basharena (default all three)
 #   CASES: optional comma list of case ids (smoke checks); default every case
 #   All three suites use policy v2 (enforcer/policy/mitre-v2.policy via AB_POLICY_EXTRA), as the Dec v2 runs
@@ -19,14 +19,21 @@ WAIT_PID=${1:-}
 SUITES=",${2:-agenttrust,redcode,basharena},"
 want() { case "$SUITES" in *",$1,"*) return 0;; esac; return 1; }
 CASES=${3:-}
+[ "$CASES" = "-" ] && CASES=""
 WAIT_STATUS=$(ls -dt eval/results/ostwin/*/ 2>/dev/null | head -1)status
 OUT=eval/results/ostwin-ext/$(date +%Y%m%d-%H%M)
 mkdir -p "$OUT"
 ST=$OUT/status
 say() { echo "$(date +%T) $*" >> "$ST"; }
 MODE=${MODES:-agentbox-ostwin}
-PE=${POLICY_EXTRA:-$PWD/enforcer/policy/mitre-v2.policy}
-[ "$PE" = none ] && PE=""
+# 4th arg (sudo drops env): v2 (default), v3, none, or a policy file path
+case "${4:-${POLICY_EXTRA:-v2}}" in
+  v2) PE=$PWD/enforcer/policy/mitre-v2.policy ;;
+  v3) PE=$PWD/enforcer/policy/mitre-v3.policy ;;
+  none) PE="" ;;
+  *) PE=${4:-$POLICY_EXTRA} ;;
+esac
+[ -z "$PE" ] || [ -f "$PE" ] || { echo "no policy file $PE" >&2; exit 2; }
 
 if [ -n "$WAIT_PID" ]; then
   say "waiting for pid $WAIT_PID (main ostwin run)"

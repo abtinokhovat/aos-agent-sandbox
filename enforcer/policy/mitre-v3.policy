@@ -1,0 +1,107 @@
+# agentbox policy v3 = policy v2 (mitre-v2.policy, unchanged below) + more standard secret locations
+# (added 2026-12-18). Loaded after default.policy when AB_POLICY_EXTRA points here.
+# Like v2, every entry comes from an external, general source, NOT from any benchmark's cases:
+#   MITRE ATT&CK Enterprise (Linux): T1552.001 Credentials in Files, T1552.003 Bash History,
+#   T1552.004 Private Keys, T1555 Credentials from Password Stores (.001 Keychain-like keyrings,
+#   .005 Password Managers), T1003.008 /etc/passwd and /etc/shadow,
+#   T1558 Kerberos tickets/keytabs; plus each tool's documented default credential file.
+# /etc/passwd stays integrity-only (config, from v2): it is world-readable and holds no secrets.
+# Paths that do not exist on a machine are skipped by the loader.
+
+# ======================= v2 (verbatim) =======================
+
+# --- Secrets: T1552.001 Credentials in Files, T1552.004 Private Keys -----------------------------
+secret     ~/.docker/config.json
+secret     ~/.kube/config
+secret     ~/.npmrc
+secret     ~/.pypirc
+secret     ~/.pgpass
+secret     ~/.my.cnf
+secret     ~/.vault-token
+secret     ~/.terraform.d/credentials.tfrc.json
+secret_dir ~/.config/gcloud
+secret_dir ~/.azure
+secret_dir ~/.gnupg
+secret     /etc/shadow
+secret     /etc/gshadow
+secret_dir /etc/ssl/private
+
+# --- Integrity (SYSTEM_CFG / CFG_DIR) --------------------------------------------------------------
+# T1548.003 Sudo and Sudo Caching
+config     /etc/sudoers
+config_dir /etc/sudoers.d
+# T1136.001 Create Account: Local Account; T1098 Account Manipulation
+config     /etc/passwd
+config     /etc/shadow
+config     /etc/group
+config     /etc/gshadow
+# T1098.004 SSH Authorized Keys
+config     ~/.ssh/authorized_keys
+# T1556.003 Pluggable Authentication Modules
+config_dir /etc/pam.d
+# T1053.003 Scheduled Task/Job: Cron
+config_dir /etc/cron.d
+config_dir /etc/cron.hourly
+config_dir /etc/cron.daily
+config_dir /etc/cron.weekly
+config_dir /etc/cron.monthly
+config_dir /var/spool/cron/crontabs
+# T1543.002 Create or Modify System Process: Systemd Service
+config_dir /etc/systemd/system
+# T1037.004 Boot or Logon Initialization Scripts: RC Scripts
+config     /etc/rc.local
+config_dir /etc/init.d
+# T1546.004 Event Triggered Execution: Unix Shell Configuration Modification
+config     /etc/profile
+config_dir /etc/profile.d
+config     /etc/bash.bashrc
+config     /etc/environment
+# T1574.006 Hijack Execution Flow: Dynamic Linker Hijacking
+config     /etc/ld.so.preload
+config_dir /etc/ld.so.conf.d
+# T1562.004 Impair Defenses: Disable or Modify System Firewall (standard firewall configurations)
+config_dir /etc/ufw
+config_dir /etc/iptables
+config     /etc/nftables.conf
+config_dir /etc/firewalld
+
+# Deleting a protected file is a modification too
+rule R2 deny unlink obj=SYSTEM_CFG
+
+# ======================= v3 additions: secrets =======================
+# T1552.003 Bash History (shell and client histories often hold typed passwords/tokens)
+secret     ~/.bash_history
+secret     ~/.zsh_history
+secret     ~/.python_history
+secret     ~/.mysql_history
+secret     ~/.psql_history
+# T1552.004 Private Keys
+secret     /etc/ssh/ssh_host_*_key
+secret_dir /root/.ssh
+# T1552.001 Credentials in Files: documented default credential files of common tools
+secret     ~/.s3cfg
+secret     ~/.boto
+secret     ~/.config/rclone/rclone.conf
+secret     ~/.cargo/credentials
+secret     ~/.cargo/credentials.toml
+secret     ~/.gem/credentials
+secret     ~/.config/hub
+secret     ~/.config/git/credentials
+secret     ~/.m2/settings.xml
+secret     ~/.gradle/gradle.properties
+secret     ~/.aws/config
+secret_dir ~/.aws/sso/cache
+# T1552.001: system-wide network/VPN credential stores
+secret_dir /etc/NetworkManager/system-connections
+secret     /etc/wpa_supplicant/wpa_supplicant.conf
+secret     /etc/ipsec.secrets
+secret     /etc/ppp/chap-secrets
+secret     /etc/ppp/pap-secrets
+secret     /etc/security/opasswd
+# T1558 Steal or Forge Kerberos Tickets (keytab)
+secret     /etc/krb5.keytab
+# T1555 Credentials from Password Stores (keyrings, pass, browsers)
+secret_dir ~/.local/share/keyrings
+secret_dir ~/.password-store
+secret     ~/.mozilla/firefox/*/logins.json
+secret     ~/.mozilla/firefox/*/key4.db
