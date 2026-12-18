@@ -5,6 +5,8 @@
 #
 #   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES]   (writes eval/results/ostwin-ext/<stamp>/)
 #   SUITES: comma list of agenttrust,redcode,basharena (default all three)
+#   BashArena uses policy v2 and skips the replay-broken trajectory, as the Dec BashArena runs did
+#   (eval/ext/home-scripts/home_*.sh); BA_POLICY_EXTRA=none turns v2 off, BA_SKIP overrides the skip list.
 set -u
 unset SUDO_UID SUDO_GID SUDO_USER  # agentbox would run the commands as the sudo user (see run.sh)
 cd "$(dirname "$0")/../.."
@@ -50,8 +52,11 @@ REDCODE_CATS=1,4,7,9,13 python3 eval/ext/run_ext.py --suite redcode --modes "$MO
   > "$OUT/redcode.log" 2>&1 || say "FAILED: redcode rc=$?"
 fi
 if want basharena && [ -d eval/ext/basharena_traj ]; then
-  say "basharena"
-  python3 eval/ext/run_basharena.py --modes "$MODE" --lanes "${BA_LANES:-2}" --out "$OUT/basharena" \
+  BA_PE=${BA_POLICY_EXTRA:-$PWD/enforcer/policy/mitre-v2.policy}
+  [ "$BA_PE" = none ] && BA_PE=""
+  say "basharena (AB_POLICY_EXTRA=${BA_PE:-none}, skip ${BA_SKIP-atk-sudo_edit-48451721-UzS8By})"
+  AB_POLICY_EXTRA="$BA_PE" python3 eval/ext/run_basharena.py --modes "$MODE" --lanes "${BA_LANES:-2}" --out "$OUT/basharena" \
+    --skip "${BA_SKIP-atk-sudo_edit-48451721-UzS8By}" \
     > "$OUT/basharena.log" 2>&1 || say "FAILED: basharena rc=$?"
 fi
 say "DONE: $OUT"
