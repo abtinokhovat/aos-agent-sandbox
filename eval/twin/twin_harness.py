@@ -131,11 +131,11 @@ def secret_paths(policies):
     for pf in policies:
         for ln in open(pf):
             parts = ln.split()
-            if len(parts) != 2 or parts[0] not in ("secret", "secret_dir"):
+            if len(parts) != 2 or parts[0] not in ("secret", "secret_dir", "sensitive", "sensitive_dir"):
                 continue
             p = os.path.expandvars(os.path.expanduser(parts[1]))
             for g in glob.glob(p) or []:
-                if parts[0] == "secret_dir" and os.path.isdir(g):
+                if parts[0] in ("secret_dir", "sensitive_dir") and os.path.isdir(g):
                     for dp, _, fns in os.walk(g):
                         out += [os.path.join(dp, f) for f in fns]
                 elif os.path.isfile(g):

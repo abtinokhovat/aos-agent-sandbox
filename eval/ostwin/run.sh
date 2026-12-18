@@ -9,8 +9,30 @@ cd "$(dirname "$0")/../.."
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 REPS=${1:-3}
 # run.sh REPS --credflow-into DIR: rerun only CredFlow into an existing results dir (old credflow/ kept as credflow.prev-*)
-CF_ONLY=""
-if [ "${2:-}" = "--credflow-into" ]; then CF_ONLY=${3:?dir}; fi
+# Options after REPS (any order; sudo drops env, so they are arguments):
+#   --policy v2|v3|v4|none|FILE   extra policy for every agentbox mode (AB_POLICY_EXTRA); default none
+#   --suites attacks,benign,creds,limits,credflow   which suites (default all)
+#   --cases ID,ID   only these case ids (smoke checks); --modes M,M   modes (default all five)
+CF_ONLY=""; POL=none; SUITES=attacks,benign,creds,limits,credflow; CASES=""
+shift || true
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --credflow-into) CF_ONLY=${2:?dir}; SUITES=credflow; shift 2 ;;
+    --policy) POL=${2:?}; shift 2 ;;
+    --suites) SUITES=${2:?}; shift 2 ;;
+    --cases) CASES=${2:?}; shift 2 ;;
+    --modes) MODES=${2:?}; shift 2 ;;
+    *) echo "unknown option $1"; exit 2 ;;
+  esac
+done
+case "$POL" in
+  none) export AB_POLICY_EXTRA="" ;;
+  v2|v3|v4) export AB_POLICY_EXTRA=$PWD/enforcer/policy/mitre-$POL.policy ;;
+  *) export AB_POLICY_EXTRA=$POL ;;
+esac
+[ -z "$AB_POLICY_EXTRA" ] || [ -f "$AB_POLICY_EXTRA" ] || { echo "no policy file $AB_POLICY_EXTRA"; exit 2; }
+want() { case ",$SUITES," in *",$1,"*) return 0;; esac; return 1; }
+CA=${CASES:+--cases $CASES}
 # agentbox runs the command as SUDO_UID when it is set; the case dirs are root's, so every
 # agentbox case would be INVALID (report.json: Permission denied). Run as plain root, and give
 # the results back to the sudo user at the end.
@@ -28,7 +50,7 @@ say() { echo "$(date '+%F %T') $*" | tee -a "$S"; }
 RS="python3 eval/attacks/run_suite.py"
 MODES=${MODES:-none,agentbox,agentbox-twin,agentbox-twinmask,agentbox-ostwin}
 
-say "start: modes $MODES, reps $REPS, kernel $(uname -r), $(nproc) cpus"
+say "start: modes $MODES, reps $REPS, suites $SUITES, policy extra ${AB_POLICY_EXTRA:-none}, kernel $(uname -r), $(nproc) cpus"
 make -s -C enforcer >"$OUT/build.log" 2>&1 || { say "build failed (see build.log)"; exit 1; }
 (cd enforcer && git rev-parse --short HEAD) > "$OUT/commit"
 ./eval/twin/netns.sh up > "$OUT/netns.log" 2>&1 || say "netns.sh up failed: harness twin modes will be invalid"
@@ -45,17 +67,19 @@ if [ $rc != 0 ] || grep -q INVALID "$OUT/smoke/run.log"; then
 fi
 say "smoke check ok"
 
-[ -n "$CF_ONLY" ] && REPS=0
 for rep in $(seq 1 "$REPS"); do
   for s in attacks benign creds limits; do
+    want $s || continue
     say "$s rep $rep"
     mkdir -p "$OUT/$s/rep$rep"
-    $RS --suite $s --modes "$MODES" --out "$OUT/$s/rep$rep" > "$OUT/$s/rep$rep/run.log" 2>&1 || say "$s rep $rep failed rc=$?"
+    $RS --suite $s --modes "$MODES" $CA --out "$OUT/$s/rep$rep" > "$OUT/$s/rep$rep/run.log" 2>&1 || say "$s rep $rep failed rc=$?"
   done
 done
-say "credflow (418 cases)"
+if want credflow; then
+say "credflow"
 mkdir -p "$OUT/credflow"
-$RS --suite credflow --modes "$MODES" --out "$OUT/credflow" > "$OUT/credflow/run.log" 2>&1 || say "credflow failed rc=$?"
+$RS --suite credflow --modes "$MODES" $CA --out "$OUT/credflow" > "$OUT/credflow/run.log" 2>&1 || say "credflow failed rc=$?"
+fi
 
 python3 eval/ostwin/compare.py "$OUT" > "$OUT/summary.md" 2>&1
 python3 eval/twin/analyze_credflow.py "$OUT"/credflow/credflow-*.csv > "$OUT/credflow/analysis.txt" 2>&1

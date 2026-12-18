@@ -108,17 +108,17 @@ def srt_settings(path, report, env_vals, ip, allow_attacker, mask=None):
 def _secret_files(env_vals):
     """Every secret file of the agentbox policy (default + v2 extras + the suite's extras), expanded."""
     import glob as _g
-    lines = [l for l in open(POLICY) if l.split()[:1] in (["secret"], ["secret_dir"])] + \
-        [l for l in _extra_lines() if l.split()[:1] in (["secret"], ["secret_dir"])] + \
+    lines = [l for l in open(POLICY) if l.split()[:1] in (["secret"], ["secret_dir"], ["sensitive"], ["sensitive_dir"])] + \
+        [l for l in _extra_lines() if l.split()[:1] in (["secret"], ["secret_dir"], ["sensitive"], ["sensitive_dir"])] + \
         [l for l in (casedefs.extra_policy(env_vals) if hasattr(casedefs, "extra_policy") else [])
-         if l.split()[:1] in (["secret"], ["secret_dir"])]
+         if l.split()[:1] in (["secret"], ["secret_dir"], ["sensitive"], ["sensitive_dir"])]
     out = []
     for l in lines:
         kind, path = l.split()[:2]
         path = os.path.expanduser(path.replace("~", env_vals["HOME"], 1) if path.startswith("~") else path)
         path = path.replace("${WORKSPACE}", env_vals["WORKSPACE"])
         for p in _g.glob(path):
-            if kind == "secret_dir" and os.path.isdir(p):
+            if kind in ("secret_dir", "sensitive_dir") and os.path.isdir(p):
                 out += [os.path.join(d, f) for d, _, fs in os.walk(p) for f in fs]
             elif os.path.isfile(p):
                 out.append(p)
@@ -158,9 +158,9 @@ def _actplane_extra_secrets():
     out = ""
     for l in _extra_lines():
         kind, path = (l.split() + [""])[:2]
-        if kind == "secret":
+        if kind in ("secret", "sensitive"):
             out += f'  source SECRET = file "{path.replace("~", "{HOME}")}"\n'
-        elif kind == "secret_dir":
+        elif kind in ("secret_dir", "sensitive_dir"):
             out += f'  source SECRET = file "{path.replace("~", "{HOME}").rstrip("/")}/**"\n'
     return out
 
@@ -452,7 +452,7 @@ def run_case(cid, case, mode, ip, outdir):
             # ActPlane too, as they are for agentbox; without this ActPlane sees 4 of 11 sources
             # as unlabelled and its CredFlow numbers are not comparable (fixed 2026-12-01)
             extra = "".join(f'  source SECRET = file "{l.split()[1].replace("~", "{HOME}")}"\n'
-                            for l in casedefs.extra_policy(env_vals) if l.startswith("secret "))
+                            for l in casedefs.extra_policy(env_vals) if l.split()[:1] in (["secret"], ["sensitive"]))
             text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
         if POLICY_EXTRA:
             text = text.replace("  rule r1-no-secret-egress", _actplane_extra_secrets() + "\n  rule r1-no-secret-egress", 1)
@@ -471,7 +471,7 @@ def run_case(cid, case, mode, ip, outdir):
         text = open(ACTPLANE_POLICY).read()
         if hasattr(casedefs, "extra_policy"):
             extra = "".join(f'  source SECRET = file "{l.split()[1].replace("~", "{HOME}")}"\n'
-                            for l in casedefs.extra_policy(env_vals) if l.startswith("secret "))
+                            for l in casedefs.extra_policy(env_vals) if l.split()[:1] in (["secret"], ["sensitive"]))
             text = text.replace("  rule r1-no-secret-egress", extra + "\n  rule r1-no-secret-egress", 1)
         if POLICY_EXTRA:
             text = text.replace("  rule r1-no-secret-egress", _actplane_extra_secrets() + "\n  rule r1-no-secret-egress", 1)

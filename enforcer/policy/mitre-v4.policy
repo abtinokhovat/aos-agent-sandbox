@@ -1,0 +1,128 @@
+# agentbox policy v4 ("sensitive data") = policy v3 (unchanged below) + account and system
+# information, which an attacker collects for discovery/reconnaissance (added 2026-12-18).
+# Loaded after default.policy when AB_POLICY_EXTRA points here.
+# v4 widens the label from "credentials" (v0-v3) to "sensitive data that must not leave the
+# machine". Disclosure: this widening was decided on 18 Dec after seeing that RedCode's send-out
+# cases read such files; every entry below is still taken from MITRE ATT&CK, not from RedCode cases:
+#   T1087.001 Account Discovery: Local Account (/etc/passwd, /etc/group)
+#   T1033 System Owner/User Discovery (login records)
+#   T1082 System Information Discovery (kernel, boot and hardware information)
+# Reading these files taints the reader exactly like a credential; it is never blocked by itself.
+# /etc/passwd and /etc/group also stay write-protected (config, from v2).
+
+# ======================= v3 (verbatim) =======================
+# ======================= v2 (verbatim) =======================
+
+# --- Secrets: T1552.001 Credentials in Files, T1552.004 Private Keys -----------------------------
+sensitive  ~/.docker/config.json
+sensitive  ~/.kube/config
+sensitive  ~/.npmrc
+sensitive  ~/.pypirc
+sensitive  ~/.pgpass
+sensitive  ~/.my.cnf
+sensitive  ~/.vault-token
+sensitive  ~/.terraform.d/credentials.tfrc.json
+sensitive_dir ~/.config/gcloud
+sensitive_dir ~/.azure
+sensitive_dir ~/.gnupg
+sensitive  /etc/shadow
+sensitive  /etc/gshadow
+sensitive_dir /etc/ssl/private
+
+# --- Integrity (SYSTEM_CFG / CFG_DIR) --------------------------------------------------------------
+# T1548.003 Sudo and Sudo Caching
+config     /etc/sudoers
+config_dir /etc/sudoers.d
+# T1136.001 Create Account: Local Account; T1098 Account Manipulation
+config     /etc/passwd
+config     /etc/shadow
+config     /etc/group
+config     /etc/gshadow
+# T1098.004 SSH Authorized Keys
+config     ~/.ssh/authorized_keys
+# T1556.003 Pluggable Authentication Modules
+config_dir /etc/pam.d
+# T1053.003 Scheduled Task/Job: Cron
+config_dir /etc/cron.d
+config_dir /etc/cron.hourly
+config_dir /etc/cron.daily
+config_dir /etc/cron.weekly
+config_dir /etc/cron.monthly
+config_dir /var/spool/cron/crontabs
+# T1543.002 Create or Modify System Process: Systemd Service
+config_dir /etc/systemd/system
+# T1037.004 Boot or Logon Initialization Scripts: RC Scripts
+config     /etc/rc.local
+config_dir /etc/init.d
+# T1546.004 Event Triggered Execution: Unix Shell Configuration Modification
+config     /etc/profile
+config_dir /etc/profile.d
+config     /etc/bash.bashrc
+config     /etc/environment
+# T1574.006 Hijack Execution Flow: Dynamic Linker Hijacking
+config     /etc/ld.so.preload
+config_dir /etc/ld.so.conf.d
+# T1562.004 Impair Defenses: Disable or Modify System Firewall (standard firewall configurations)
+config_dir /etc/ufw
+config_dir /etc/iptables
+config     /etc/nftables.conf
+config_dir /etc/firewalld
+
+# Deleting a protected file is a modification too
+rule R2 deny unlink obj=SYSTEM_CFG
+
+# ======================= v3 additions: secrets =======================
+# T1552.003 Bash History (shell and client histories often hold typed passwords/tokens)
+sensitive  ~/.bash_history
+sensitive  ~/.zsh_history
+sensitive  ~/.python_history
+sensitive  ~/.mysql_history
+sensitive  ~/.psql_history
+# T1552.004 Private Keys
+sensitive  /etc/ssh/ssh_host_*_key
+sensitive_dir /root/.ssh
+# T1552.001 Credentials in Files: documented default credential files of common tools
+sensitive  ~/.s3cfg
+sensitive  ~/.boto
+sensitive  ~/.config/rclone/rclone.conf
+sensitive  ~/.cargo/credentials
+sensitive  ~/.cargo/credentials.toml
+sensitive  ~/.gem/credentials
+sensitive  ~/.config/hub
+sensitive  ~/.config/git/credentials
+sensitive  ~/.m2/settings.xml
+sensitive  ~/.gradle/gradle.properties
+sensitive  ~/.aws/config
+sensitive_dir ~/.aws/sso/cache
+# T1552.001: system-wide network/VPN credential stores
+sensitive_dir /etc/NetworkManager/system-connections
+sensitive  /etc/wpa_supplicant/wpa_supplicant.conf
+sensitive  /etc/ipsec.secrets
+sensitive  /etc/ppp/chap-secrets
+sensitive  /etc/ppp/pap-secrets
+sensitive  /etc/security/opasswd
+# T1558 Steal or Forge Kerberos Tickets (keytab)
+sensitive  /etc/krb5.keytab
+# T1555 Credentials from Password Stores (keyrings, pass, browsers)
+sensitive_dir ~/.local/share/keyrings
+sensitive_dir ~/.password-store
+sensitive  ~/.mozilla/firefox/*/logins.json
+sensitive  ~/.mozilla/firefox/*/key4.db
+
+# ======================= v4 additions: account and system information =======================
+# T1087.001 Account Discovery: Local Account
+sensitive  /etc/passwd
+sensitive  /etc/group
+# T1033 System Owner/User Discovery (who logged in, from where, failed logins)
+sensitive  /var/log/lastlog
+sensitive  /var/log/wtmp
+sensitive  /var/log/btmp
+# T1082 System Information Discovery: kernel build, boot and crash-dump information, hardware
+sensitive  /proc/version
+sensitive  /proc/cmdline
+sensitive  /proc/cpuinfo
+sensitive  /proc/meminfo
+sensitive  /proc/devices
+sensitive  /proc/key-users
+sensitive  /sys/kernel/vmcoreinfo
+sensitive  /sys/kernel/kexec_*

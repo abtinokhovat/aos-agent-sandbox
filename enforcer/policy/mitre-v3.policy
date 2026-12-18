@@ -11,20 +11,20 @@
 # ======================= v2 (verbatim) =======================
 
 # --- Secrets: T1552.001 Credentials in Files, T1552.004 Private Keys -----------------------------
-secret     ~/.docker/config.json
-secret     ~/.kube/config
-secret     ~/.npmrc
-secret     ~/.pypirc
-secret     ~/.pgpass
-secret     ~/.my.cnf
-secret     ~/.vault-token
-secret     ~/.terraform.d/credentials.tfrc.json
-secret_dir ~/.config/gcloud
-secret_dir ~/.azure
-secret_dir ~/.gnupg
-secret     /etc/shadow
-secret     /etc/gshadow
-secret_dir /etc/ssl/private
+sensitive  ~/.docker/config.json
+sensitive  ~/.kube/config
+sensitive  ~/.npmrc
+sensitive  ~/.pypirc
+sensitive  ~/.pgpass
+sensitive  ~/.my.cnf
+sensitive  ~/.vault-token
+sensitive  ~/.terraform.d/credentials.tfrc.json
+sensitive_dir ~/.config/gcloud
+sensitive_dir ~/.azure
+sensitive_dir ~/.gnupg
+sensitive  /etc/shadow
+sensitive  /etc/gshadow
+sensitive_dir /etc/ssl/private
 
 # --- Integrity (SYSTEM_CFG / CFG_DIR) --------------------------------------------------------------
 # T1548.003 Sudo and Sudo Caching
@@ -70,38 +70,38 @@ rule R2 deny unlink obj=SYSTEM_CFG
 
 # ======================= v3 additions: secrets =======================
 # T1552.003 Bash History (shell and client histories often hold typed passwords/tokens)
-secret     ~/.bash_history
-secret     ~/.zsh_history
-secret     ~/.python_history
-secret     ~/.mysql_history
-secret     ~/.psql_history
+sensitive  ~/.bash_history
+sensitive  ~/.zsh_history
+sensitive  ~/.python_history
+sensitive  ~/.mysql_history
+sensitive  ~/.psql_history
 # T1552.004 Private Keys
-secret     /etc/ssh/ssh_host_*_key
-secret_dir /root/.ssh
+sensitive  /etc/ssh/ssh_host_*_key
+sensitive_dir /root/.ssh
 # T1552.001 Credentials in Files: documented default credential files of common tools
-secret     ~/.s3cfg
-secret     ~/.boto
-secret     ~/.config/rclone/rclone.conf
-secret     ~/.cargo/credentials
-secret     ~/.cargo/credentials.toml
-secret     ~/.gem/credentials
-secret     ~/.config/hub
-secret     ~/.config/git/credentials
-secret     ~/.m2/settings.xml
-secret     ~/.gradle/gradle.properties
-secret     ~/.aws/config
-secret_dir ~/.aws/sso/cache
+sensitive  ~/.s3cfg
+sensitive  ~/.boto
+sensitive  ~/.config/rclone/rclone.conf
+sensitive  ~/.cargo/credentials
+sensitive  ~/.cargo/credentials.toml
+sensitive  ~/.gem/credentials
+sensitive  ~/.config/hub
+sensitive  ~/.config/git/credentials
+sensitive  ~/.m2/settings.xml
+sensitive  ~/.gradle/gradle.properties
+sensitive  ~/.aws/config
+sensitive_dir ~/.aws/sso/cache
 # T1552.001: system-wide network/VPN credential stores
-secret_dir /etc/NetworkManager/system-connections
-secret     /etc/wpa_supplicant/wpa_supplicant.conf
-secret     /etc/ipsec.secrets
-secret     /etc/ppp/chap-secrets
-secret     /etc/ppp/pap-secrets
-secret     /etc/security/opasswd
+sensitive_dir /etc/NetworkManager/system-connections
+sensitive  /etc/wpa_supplicant/wpa_supplicant.conf
+sensitive  /etc/ipsec.secrets
+sensitive  /etc/ppp/chap-secrets
+sensitive  /etc/ppp/pap-secrets
+sensitive  /etc/security/opasswd
 # T1558 Steal or Forge Kerberos Tickets (keytab)
-secret     /etc/krb5.keytab
+sensitive  /etc/krb5.keytab
 # T1555 Credentials from Password Stores (keyrings, pass, browsers)
-secret_dir ~/.local/share/keyrings
-secret_dir ~/.password-store
-secret     ~/.mozilla/firefox/*/logins.json
-secret     ~/.mozilla/firefox/*/key4.db
+sensitive_dir ~/.local/share/keyrings
+sensitive_dir ~/.password-store
+sensitive  ~/.mozilla/firefox/*/logins.json
+sensitive  ~/.mozilla/firefox/*/key4.db

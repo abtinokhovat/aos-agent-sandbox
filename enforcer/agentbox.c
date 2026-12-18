@@ -393,9 +393,11 @@ static void apply(const char *kind, const char *value, int lineno)
 
 	uint64_t label;
 	int recursive = 0, dir_itself = 0;
-	if (!strcmp(kind, "secret"))
+	// "sensitive" is the user-facing name (Dec 18); "secret" is kept as an alias so old
+	// policy files still load. Both set the kernel label L_SECRET.
+	if (!strcmp(kind, "sensitive") || !strcmp(kind, "secret"))
 		label = L_SECRET;
-	else if (!strcmp(kind, "secret_dir"))
+	else if (!strcmp(kind, "sensitive_dir") || !strcmp(kind, "secret_dir"))
 		label = L_SECRET, recursive = 1;
 	else if (!strcmp(kind, "config"))
 		label = L_SYSTEM_CFG;
