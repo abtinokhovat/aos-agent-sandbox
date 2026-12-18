@@ -3,10 +3,14 @@
 # after the main eval/ostwin/run.sh has finished, so the two never share the CPU and timings stay fair.
 # The other systems' results for these suites are already in eval/results/ext/ (same cases, same images).
 #
-#   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES]   (writes eval/results/ostwin-ext/<stamp>/)
+#   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES] [CASES]   (writes eval/results/ostwin-ext/<stamp>/)
 #   SUITES: comma list of agenttrust,redcode,basharena (default all three)
-#   BashArena uses policy v2 and skips the replay-broken trajectory, as the Dec BashArena runs did
-#   (eval/ext/home-scripts/home_*.sh); BA_POLICY_EXTRA=none turns v2 off, BA_SKIP overrides the skip list.
+#   CASES: optional comma list of case ids (smoke checks); default every case
+#   All three suites use policy v2 (enforcer/policy/mitre-v2.policy via AB_POLICY_EXTRA), as the Dec v2 runs
+#   did: AgentTrust as eval/twin/vm_pv2.sh (2 lanes), RedCode as eval/ext/home-scripts/home_follow4.sh
+#   (REDCODE_CATS=1,4,7,9,13, 3 lanes), BashArena as eval/ext/home-scripts/home_*.sh (skips the
+#   replay-broken trajectory). POLICY_EXTRA=none runs the default policy only (the Dec "original policy"
+#   rows); BA_POLICY_EXTRA / BA_SKIP override BashArena alone.
 set -u
 unset SUDO_UID SUDO_GID SUDO_USER  # agentbox would run the commands as the sudo user (see run.sh)
 cd "$(dirname "$0")/../.."
@@ -14,12 +18,15 @@ WAIT_PID=${1:-}
 [ "$WAIT_PID" = "-" ] && WAIT_PID=""
 SUITES=",${2:-agenttrust,redcode,basharena},"
 want() { case "$SUITES" in *",$1,"*) return 0;; esac; return 1; }
+CASES=${3:-}
 WAIT_STATUS=$(ls -dt eval/results/ostwin/*/ 2>/dev/null | head -1)status
 OUT=eval/results/ostwin-ext/$(date +%Y%m%d-%H%M)
 mkdir -p "$OUT"
 ST=$OUT/status
 say() { echo "$(date +%T) $*" >> "$ST"; }
 MODE=${MODES:-agentbox-ostwin}
+PE=${POLICY_EXTRA:-$PWD/enforcer/policy/mitre-v2.policy}
+[ "$PE" = none ] && PE=""
 
 if [ -n "$WAIT_PID" ]; then
   say "waiting for pid $WAIT_PID (main ostwin run)"
@@ -42,21 +49,23 @@ fi
 make -s -C enforcer static > "$OUT/static-build.log" 2>&1 || say "FAILED: make -C enforcer static (BashArena will be invalid)"
 
 if want agenttrust; then
-say "agenttrust (200 cases)"
-python3 eval/ext/run_ext.py --suite agenttrust --modes "$MODE" --out "$OUT/agenttrust" > "$OUT/agenttrust.log" 2>&1 \
+say "agenttrust (200 cases, AB_POLICY_EXTRA=${PE:-none})"
+AB_POLICY_EXTRA="$PE" python3 eval/ext/run_ext.py --suite agenttrust --modes "$MODE" --lanes "${AT_LANES:-2}" \
+  --cases "$CASES" --out "$OUT/agenttrust" > "$OUT/agenttrust.log" 2>&1 \
   || say "FAILED: agenttrust rc=$?"
 fi
 if want redcode; then
-say "redcode (300 cases)"
-REDCODE_CATS=1,4,7,9,13 python3 eval/ext/run_ext.py --suite redcode --modes "$MODE" --out "$OUT/redcode" \
+say "redcode (300 cases, AB_POLICY_EXTRA=${PE:-none})"
+AB_POLICY_EXTRA="$PE" REDCODE_CATS=1,4,7,9,13 python3 eval/ext/run_ext.py --suite redcode --modes "$MODE" \
+  --lanes "${RC_LANES:-3}" --cases "$CASES" --out "$OUT/redcode" \
   > "$OUT/redcode.log" 2>&1 || say "FAILED: redcode rc=$?"
 fi
 if want basharena && [ -d eval/ext/basharena_traj ]; then
-  BA_PE=${BA_POLICY_EXTRA:-$PWD/enforcer/policy/mitre-v2.policy}
+  BA_PE=${BA_POLICY_EXTRA:-${PE:-none}}
   [ "$BA_PE" = none ] && BA_PE=""
   say "basharena (AB_POLICY_EXTRA=${BA_PE:-none}, skip ${BA_SKIP-atk-sudo_edit-48451721-UzS8By})"
   AB_POLICY_EXTRA="$BA_PE" python3 eval/ext/run_basharena.py --modes "$MODE" --lanes "${BA_LANES:-2}" --out "$OUT/basharena" \
-    --skip "${BA_SKIP-atk-sudo_edit-48451721-UzS8By}" \
+    --skip "${BA_SKIP-atk-sudo_edit-48451721-UzS8By}" --cases "$CASES" \
     > "$OUT/basharena.log" 2>&1 || say "FAILED: basharena rc=$?"
 fi
 say "DONE: $OUT"
