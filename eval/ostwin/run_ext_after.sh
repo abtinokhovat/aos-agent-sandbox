@@ -3,7 +3,7 @@
 # after the main eval/ostwin/run.sh has finished, so the two never share the CPU and timings stay fair.
 # The other systems' results for these suites are already in eval/results/ext/ (same cases, same images).
 #
-#   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES] [CASES|-] [v2|v3|v4|none|FILE]   (writes eval/results/ostwin-ext/<stamp>/)
+#   sudo eval/ostwin/run_ext_after.sh [PID_TO_WAIT_FOR|-] [SUITES] [CASES|-] [v2|v3|v4|v4b|none|FILE]   (writes eval/results/ostwin-ext/<stamp>/)
 #   SUITES: comma list of agenttrust,redcode,basharena (default all three)
 #   CASES: optional comma list of case ids (smoke checks); default every case
 #   All three suites use policy v2 (enforcer/policy/mitre-v2.policy via AB_POLICY_EXTRA), as the Dec v2 runs
@@ -31,6 +31,7 @@ case "${4:-${POLICY_EXTRA:-v2}}" in
   v2) PE=$PWD/enforcer/policy/mitre-v2.policy ;;
   v3) PE=$PWD/enforcer/policy/mitre-v3.policy ;;
   v4) PE=$PWD/enforcer/policy/mitre-v4.policy ;;
+  v4b) PE=$PWD/enforcer/policy/mitre-v4b.policy ;;
   none) PE="" ;;
   *) PE=${4:-$POLICY_EXTRA} ;;
 esac
