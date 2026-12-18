@@ -139,6 +139,8 @@ struct config {
 	uint32_t enforce;
 	uint32_t sink_rules[SK_MAX];
 	uint32_t brokered_ns[MAX_BROKERED_NS];
+	uint64_t pidns_dev;     // agentbox's pid namespace: the twin's thread ids are in it
+	uint64_t pidns_ino;
 };
 
 static struct rule rules_tab[MAX_RULES];
@@ -722,6 +724,13 @@ int main(int argc, char **argv)
 	}
 
 	struct config conf = { .enforce = audit ? 0 : 1 };
+	{
+		struct stat pst;
+		if (stat("/proc/self/ns/pid", &pst) == 0) {
+			conf.pidns_dev = (uint64_t)pst.st_dev;
+			conf.pidns_ino = (uint64_t)pst.st_ino;
+		}
+	}
 	for (int i = 0; i < n_brokered; i++) {
 		struct stat nst;
 		if (stat(brokered[i], &nst))

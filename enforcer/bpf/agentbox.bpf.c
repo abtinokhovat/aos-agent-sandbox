@@ -177,6 +177,11 @@ struct config {
 	// broker, which compares the real run with its twins before anything
 	// leaves; so for rule matching its destination is not "external".
 	__u32 brokered_ns[MAX_BROKERED_NS];
+	// agentbox's own pid namespace (st_dev, st_ino of /proc/self/ns/pid). The twin
+	// supervisor names threads by their pid in that namespace; in a container that
+	// is not the host pid that bpf_get_current_pid_tgid() gives.
+	__u64 pidns_dev;
+	__u64 pidns_ino;
 };
 
 static __always_inline int in_brokered_ns(struct config *c)
@@ -777,6 +782,11 @@ int BPF_PROG(ab_socket_connect, struct socket *sock, struct sockaddr *address, i
 
 	// A pass from the twin supervisor for this thread and this destination.
 	__u32 tid = (__u32)bpf_get_current_pid_tgid();
+	if (c->pidns_ino) {
+		struct bpf_pidns_info ns = {};
+		if (bpf_get_ns_current_pid_tgid(c->pidns_dev, c->pidns_ino, &ns, sizeof(ns)) == 0)
+			tid = ns.pid;
+	}
 	struct twin_pass *tp = bpf_map_lookup_elem(&twin_passes, &tid);
 	if (tp) {
 		int same = tp->family == family && tp->port == m.dport;

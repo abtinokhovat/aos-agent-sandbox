@@ -42,6 +42,7 @@
 #include <string.h>
 #include <sys/personality.h>
 #include <sys/prctl.h>
+#include <sys/ioctl.h>
 #include <sys/ptrace.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -138,6 +139,7 @@ struct op {                // an outbound call held for comparison, or a held tw
 	ino_t ino;             // OP_READ of a pipe (keyed by pipe), OP_PIPE: the pipe
 	int wait_xlat;         // OP_READ of a wait result: translate the child pid
 	int tsc;               // OP_READ of the cycle counter: the instruction's length
+	unsigned long from, fromlen;   // OP_READ by recvfrom: where the sender's address goes
 	size_t len;
 	unsigned char *data;   // connect: sockaddr; send: payload (+ dest addr)
 	size_t dlen;
@@ -162,9 +164,11 @@ struct proc {
 	int split_twin;        // the twin made by a split (starts at the split point)
 	int reclone;           // a split at a syscall exit: the next entry is the injected clone
 	ino_t cap_ino;         // X_CAPTURE of a pipe read; X_PIPECHK: the pipe
+	unsigned long cap_from, cap_fromlen;  // X_CAPTURE of recvfrom: the sender's address
 };
 
-struct chunk { unsigned char *d; long ret; size_t off; struct chunk *next; int key; int name; socklen_t alen; size_t fixed; ino_t ino; };
+struct chunk { unsigned char *d; long ret; size_t off; struct chunk *next; int key; int name; socklen_t alen; size_t fixed; ino_t ino;
+		unsigned char from[128]; socklen_t fromlen; int has_from; };   // recvfrom: R's sender address
 
 struct pair {
 	pid_t r, t;
@@ -313,6 +317,24 @@ static int peek_str(pid_t pid, unsigned long addr, char *out, size_t max)
 }
 
 // What kind of object is fd in pid? 'S' socket, 'F' regular file or dir, 'X' other stream
+// The thread group (process) a thread belongs to; the pid itself if unknown.
+static pid_t tgid_of(pid_t pid)
+{
+	char p[64], line[128];
+	snprintf(p, sizeof(p), "/proc/%d/status", pid);
+	FILE *f = fopen(p, "r");
+	pid_t tg = pid;
+	if (!f)
+		return pid;
+	while (fgets(line, sizeof(line), f))
+		if (!strncmp(line, "Tgid:", 5)) {
+			tg = (pid_t)atoi(line + 5);
+			break;
+		}
+	fclose(f);
+	return tg > 0 ? tg : pid;
+}
+
 static int fdkind(pid_t pid, int fd)
 {
 	char p[64];
@@ -325,7 +347,9 @@ static int fdkind(pid_t pid, int fd)
 		// own tool output, local daemons) are streams, as in agentbox's R1.
 		int dom = 0;
 		socklen_t dl = sizeof(dom);
-		int pfd = (int)syscall(SYS_pidfd_open, pid, 0);
+		// pidfd_open takes a thread-group leader only (before Linux 6.9): for a
+		// thread (curl's resolver thread, say) use its process, whose fd table it shares.
+		int pfd = (int)syscall(SYS_pidfd_open, tgid_of(pid), 0);
 		int dup = pfd >= 0 ? (int)syscall(SYS_pidfd_getfd, pfd, fd, 0) : -1;
 		int ok = dup >= 0 && getsockopt(dup, SOL_SOCKET, SO_DOMAIN, &dom, &dl) == 0;
 		if (dup >= 0) close(dup);
@@ -1147,6 +1171,12 @@ static void try_feed(struct pair *pr)
 		}
 	} else if (ret > 0) {
 		size_t left = ret - c->off, n = left < t->held.len ? left : t->held.len;
+		if (c->has_from && t->held.from && t->held.fromlen) {   // R's sender, as R saw it
+			socklen_t room = 0;
+			peek(t->pid, t->held.fromlen, &room, sizeof(room));
+			poke(t->pid, t->held.from, c->from, c->fromlen < room ? c->fromlen : room);
+			poke(t->pid, t->held.fromlen, &c->fromlen, sizeof(c->fromlen));
+		}
 		poke(t->pid, t->held.buf, c->d + c->off, n);
 		c->off += n;
 		ret = n;
@@ -1430,6 +1460,34 @@ static void on_entry(struct proc *p)
 				poll_net = pf[i].fd >= 0 && fdkind(p->pid, pf[i].fd) == 'S';
 	}
 
+	// ioctl(FIONREAD) on a network socket: how many bytes wait. The twin's socket
+	// never connected, so it would see 0 (glibc's resolver sizes its answer
+	// buffer by it): it gets R's count. Other ioctls are not traced (filter).
+	if (nr == SYS_ioctl) {
+		if (p->role != REAL && p->role != TWIN)
+			goto cont;
+		if (r_arg(&r, 1) != FIONREAD || fdkind(p->pid, fd) != 'S')
+			goto cont;
+		if (p->role == REAL) {
+			p->exit_act = X_CAPTURE;
+			p->cap_alen = 0;
+			p->cap_from = p->cap_fromlen = 0;
+			p->cap_fixed = sizeof(int);
+			p->cap_buf = r_arg(&r, 2);
+			p->cap_key = 5000 + fd;
+			resume_exit(p->pid);
+			return;
+		}
+		memset(&p->held, 0, sizeof(p->held));
+		p->held.kind = OP_READ;
+		p->held.fd = 5000 + fd;
+		p->held.buf = r_arg(&r, 2);
+		p->held.len = sizeof(int);
+		clock_gettime(CLOCK_MONOTONIC, &p->held.since);
+		try_feed(pr);
+		return;
+	}
+
 	if (p->role == REAL) {
 		if (outbound && fdkind(p->pid, fd) == 'S') {
 			hold_outbound(p, &r, nr == SYS_connect ? OP_CONNECT : OP_SEND, fd);
@@ -1498,6 +1556,10 @@ static void on_entry(struct proc *p)
 			p->cap_alen = 0;
 			p->cap_fixed = 0;
 			p->cap_ino = ino;
+			// recvfrom's sender address: a resolver (glibc's res_send) drops an
+			// answer whose sender is not its server, so the twin needs R's
+			p->cap_from = nr == SYS_recvfrom ? r_arg(&r, 4) : 0;
+			p->cap_fromlen = nr == SYS_recvfrom ? r_arg(&r, 5) : 0;
 			p->cap_buf = r_arg(&r, nr == SYS_getrandom ? 0 : 1);
 			p->cap_key = nr == SYS_getrandom ? -100 : fd;
 			resume_exit(p->pid);
@@ -1688,6 +1750,8 @@ static void on_entry(struct proc *p)
 		p->held.fd = nr == SYS_getrandom ? -100 : fd;
 		p->held.buf = r_arg(&r, nr == SYS_getrandom ? 0 : 1);
 		p->held.len = r_arg(&r, nr == SYS_getrandom ? 1 : 2);
+		p->held.from = nr == SYS_recvfrom ? r_arg(&r, 4) : 0;
+		p->held.fromlen = nr == SYS_recvfrom ? r_arg(&r, 5) : 0;
 		clock_gettime(CLOCK_MONOTONIC, &p->held.since);
 		try_feed(pr);
 		return;
@@ -1780,6 +1844,13 @@ static void on_exit_stop(struct proc *p)
 			c->d = malloc(ret);
 			peek(p->pid, p->cap_buf, c->d, ret);
 		}
+		if (ret >= 0 && p->cap_from && p->cap_fromlen
+		    && peek(p->pid, p->cap_fromlen, &c->fromlen, sizeof(c->fromlen)) == sizeof(c->fromlen)) {
+			if (c->fromlen > sizeof(c->from))
+				c->fromlen = sizeof(c->from);
+			c->has_from = peek(p->pid, p->cap_from, c->from, c->fromlen) == (ssize_t)c->fromlen;
+		}
+		p->cap_from = p->cap_fromlen = 0;
 		if (pr) {
 			*pr->qtail = c;
 			pr->qtail = &c->next;
@@ -1938,8 +2009,26 @@ static void check_timeouts(void)
 		if (pr->r_gone && (since(&pr->gone_at, &now) > TWIN_GRACE
 				   || (held && t->held.kind != OP_PIPE)))
 			kill_it = 1;
-		if (kill_it)
-			kill(t->pid, SIGKILL);
+		if (!kill_it)
+			continue;
+		if (tgid_of(t->pid) != t->pid) {
+			// A thread (curl's resolver, say): SIGKILL would end its whole twin
+			// process, which its other threads' pairs still need. End this thread
+			// alone, as its R did: if it is held at a call, make that call exit(0);
+			// a running one is left to its process's own pair.
+			if (held) {
+				regs_t r;
+				if (get_regs(t->pid, &r) == 0) {
+					r_set_arg(&r, 0, 0);
+					set_nr(t->pid, &r, SYS_exit);
+					t->held.kind = OP_NONE;
+					t->exit_act = X_NONE;
+					resume_exit(t->pid);
+				}
+			}
+			continue;
+		}
+		kill(t->pid, SIGKILL);
 	}
 	for (int i = 0; i < npairs; i++) {
 		struct pair *pr = &pairs[i];
@@ -2022,6 +2111,12 @@ static int install_filter(void)
 	f[k++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ARCH_NATIVE, 1, 0);
 	f[k++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS);
 	f[k++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+	// ioctl: only FIONREAD is traced (terminals and the like issue many others)
+	f[k++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_ioctl, 0, 4);
+	f[k++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1]));
+	f[k++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, FIONREAD, 0, 1);
+	f[k++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRACE);
+	f[k++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
 	for (int i = 0; i < n; i++)
 		f[k++] = (struct sock_filter)BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, traced[i], n - i, 0);
 	f[k++] = (struct sock_filter)BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
