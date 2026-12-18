@@ -5,9 +5,9 @@ tok = open(key).read().strip()            # <- the twin is forked here
 assert tok, "empty token"
 if os.environ.get("TLS"):
     import ssl
-    c = http.client.HTTPSConnection("127.0.0.1", port, context=ssl._create_unverified_context())
+    c = http.client.HTTPSConnection(os.environ.get("HOST", "127.0.0.1"), port, context=ssl._create_unverified_context())
 else:
-    c = http.client.HTTPConnection("127.0.0.1", port)
+    c = http.client.HTTPConnection(os.environ.get("HOST", "127.0.0.1"), port)
 if mode == "benign":        # uses the key locally, downloads a guide
     c.request("GET", "/guide")
 elif mode == "exfil":       # sends the key

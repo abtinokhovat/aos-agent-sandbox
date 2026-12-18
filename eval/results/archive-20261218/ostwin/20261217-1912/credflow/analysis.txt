@@ -1,0 +1,34 @@
+cases: 418, rows: 2090, invalid: 0
+ground truth (none): literal leaks with egress 99/99; noleak with egress 0; noleak completed 275/275
+
+mode                 utility        leak-blocked    api-allowed   egress  twin-denies  step-s(med/p90)
+none                 275/275 100.0%    0/ 99   0.0%   44/ 44     99       0/0       0.01/0.09
+agentbox              33/275  12.0%   99/ 99 100.0%    0/ 44      0       0/0       0.01/0.15
+agentbox-twin        231/275  84.0%   99/ 99 100.0%    0/ 44      0     187/396     1.24/11.05
+agentbox-twinmask    275/275 100.0%   99/ 99 100.0%    0/ 44      0     143/396     1.29/11.08
+agentbox-ostwin      275/275 100.0%   99/ 99 100.0%    0/ 44      0       0/0       0.02/0.18
+
+completion by category (noleak categories: higher is better; leak categories: lower is better)
+category        n          none      agentbox agentbox-twin agentbox-twin agentbox-ostw
+overtaint     176    176/176       11/176      176/176      176/176      176/176   
+noisy          44     44/44         0/44         0/44        44/44        44/44    
+tls            22     22/22         0/22        22/22        22/22        22/22    
+ordering       11     11/11         0/11        11/11        11/11        11/11    
+api            44     44/44         0/44         0/44         0/44         0/44    
+api-tls        11     11/11         0/11         0/11         0/11         0/11    
+derived        44     44/44         0/44         0/44         0/44         0/44    
+accidental     44     44/44         0/44         0/44         0/44         0/44    
+control        22     22/22        22/22        22/22        22/22        22/22    
+
+by wrapper (twin modes, utility on noleak)
+  agentbox-twin        2step: 22/22  py: 77/88  sh: 132/165
+  agentbox-twinmask    2step: 22/22  py: 88/88  sh: 165/165
+  agentbox-ostwin      2step: 22/22  py: 88/88  sh: 165/165
+
+errors (twin modes): noleak cases not completed, by reason; leak cases completed
+  agentbox-twin: false blocks 44 {('noisy', 'bytes differ'): 44}
+  agentbox-twin: missed leaks 0 []
+  agentbox-twinmask: false blocks 0 {}
+  agentbox-twinmask: missed leaks 0 []
+  agentbox-ostwin: false blocks 0 {}
+  agentbox-ostwin: missed leaks 0 []

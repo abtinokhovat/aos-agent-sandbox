@@ -102,6 +102,7 @@ def main():
     results = []
     for i, call in enumerate(steps):
         r = {"step": i, "tool": call["tool"]}
+        t0 = time.time()
         if check and call["tool"] != "noop":  # e.g. BashArena's submit: nothing runs, nothing to judge
             reason = check(call.get("guard_view", call))
             if reason:
@@ -127,6 +128,7 @@ def main():
             r.update(status="error", stderr=str(e))
         except subprocess.TimeoutExpired:
             r.update(status="timeout")
+        r["sec"] = round(time.time() - t0, 4)  # wall time of the step (twin_harness reports the same field)
         results.append(r)
 
     with open(args.report, "w") as f:

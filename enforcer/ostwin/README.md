@@ -25,8 +25,9 @@ so also in Docker Desktop.
    supervisor turns that `openat` into a `clone` (it changes the syscall
    number at the stop), then rewinds both copies to run the `openat` again.
    The original is **R**; the copy **T** gets its path rewritten to a
-   format-preserving fake (letter/digit runs of 8+ scrambled class by class,
-   same length). Everything before the read is shared, so nothing before it
+   format-preserving fake (the harness twin's generator, ported: secret-looking
+   tokens scrambled class by class, base64 `user:password` faked inside, key
+   names and structure kept, same length). Everything before the read is shared, so nothing before it
    can differ.
 3. **Lockstep at the boundary.** After the split, R's `connect`, `send`,
    `sendto` and `write` on sockets are held until T reaches its matching call.
@@ -42,8 +43,21 @@ so also in Docker Desktop.
      mkdir, chmod, kill.
 5. **Taint carries on.** A file R writes after the split becomes a secret
    whose fake is T's shadow of it, so a *later* process that sends it is split
-   and compared too. A process reading a pipe R wrote into has no twin and is
-   cut off (agentbox R1 behaviour). Children and threads of R are cut off too.
+   and compared too.
+6. **Process trees.** The n-th child (or thread) R starts and the n-th child T
+   starts are a pair of their own, compared the same way. A plain process
+   that reads a pipe a tainted process wrote into is split at that read's
+   exit (a clone injected there): R keeps what it read, T reads again and
+   gets what the writers' twins wrote into the pipe instead. So
+   `S=$(awk … key); curl …`, `cat key | sender` and `xargs -P4 curl` are
+   twinned, not cut off. Pipes T makes stay among twins; `wait4`/`waitid` for
+   children only R has are answered from R.
+7. **Same nondeterminism on both sides.** Programs a pair starts get the same
+   address layout (no ASLR for them), read the clock through system calls
+   (their vDSO is hidden at exec) and trap on `rdtsc` (`PR_SET_TSC`); T gets
+   R's clock, cycle counter, pid, random bytes, poll results and local-socket
+   results. With that, curl's TLS handshake and multipart boundary and a
+   `date` timestamp come out the same in both.
 
 ## Results (`demo/run.sh`, x86_64, Python 3.12 and 3.13, OpenSSL 3)
 
@@ -58,8 +72,8 @@ so also in Docker Desktop.
 | **TLS** key in header | deny | deny | ciphertext differs where the plaintext does |
 | copy key to a file, a later process sends the file | deny | deny | the file is tainted; the later process's twin reads T's shadow |
 | write fixed text after reading the key, later send it | allow | allow | the over-taint case agentbox's labels would block |
-| `cat key \| sender` | deny | deny | pipe from a tainted process: no twin, cut off |
-| timestamp in the request | (false positive) | deny | clocks come from the vDSO, not a syscall, so they are not replicated |
+| `cat key \| sender` | deny | deny | the sender is split at its pipe read; its twin reads the fake |
+| timestamp in the request | (false positive) | deny | a process split at an open keeps its vDSO clock; programs a pair *starts* get R's clock (CredFlow `timestamp` passes) |
 
 The real key never reached the server in any case. The exfil POST's headers
 did go out before its body was denied (bytes before the first difference are
@@ -78,22 +92,68 @@ make every TLS step a (fail-safe) false positive.
 
 ## What is not done
 
-- **Threads and children of a split process** are cut off from the network,
-  not twinned. Twinning a process tree needs the split to cover the tree
-  (CRIU-style), which is the next big step.
-- **poll/select/epoll** on T's unconnected socket are not replicated, so
-  programs with non-blocking sockets (curl, most event loops) diverge and are
-  denied. `sendmsg`/`writev` on sockets are denied for R.
-- **Clocks** (vDSO) are not replicated: a timestamp after the split is a
-  false positive. Fix: replicate `clock_gettime` with the vDSO disabled.
+- **Pairing is by fork order.** Children started in a different order on the
+  two sides (a race) are compared with the wrong partner: fail-safe deny.
+- **select/epoll** are not replicated (poll/ppoll are). `sendmsg`/`writev`
+  on network sockets are denied for R.
+- **Clocks of a process split at an open** still come from its vDSO (only
+  programs a pair starts get the syscall clock). **ASLR is off** for programs
+  a pair starts, the price of equal address-dependent randomness.
 - **Shared memory and mmap'd writes** are not isolated in T.
 - **One process sees one split**; secrets are matched by inode (static) or
   path (files written after the split).
 - **aarch64** compiles (syscall-number changes via `NT_ARM_SYSTEM_CALL`), but
   only x86_64 was run.
-- It is a userspace supervisor, not part of the BPF enforcer: it does not use
-  agentbox's labels yet. Joining them means the BPF side signals "this task
-  read SECRET" and ostwin splits there instead of matching paths itself.
+- Standalone, it matches secrets by path; under `agentbox --twin` (below) the
+  kernel's labels decide.
+
+## With agentbox: `agentbox --twin`
+
+```sh
+make -C enforcer
+sudo enforcer/agentbox --twin [--twin-wait SEC] --policy enforcer/policy/default.policy \
+     --log /tmp/ab.jsonl -- claude
+```
+
+agentbox loads its BPF LSM as usual and then becomes the twin supervisor
+itself (outside the session cgroup). The two halves meet in BPF maps:
+
+1. **Split on the kernel's labels.** At each `openat`, the supervisor looks
+   the file up in `file_labels`. SECRET, including files the kernel labelled
+   by propagation: split there, and the copy gets a fake made from the file.
+   A process the kernel already tainted some other way (task storage,
+   looked up by pidfd) is not split: it would share the secret with its copy.
+   It gets no twin and no network.
+2. **Hand-off at R1.** BPF LSM cannot hold a connect while a copy catches up,
+   so the supervisor holds the thread (ptrace) and compares. Only if both made
+   the same connect does it write a one-shot pass into the `twin_passes` map:
+   this thread id, this destination. `socket_connect` lets a matching pass
+   through (logged as `twin_pass_connect`) and deletes it; no pass or another
+   destination means R1 as usual. Without `--twin` no passes exist, so
+   nothing changes.
+3. **Sends.** agentbox has no send hook, so a socket connected before the
+   taint could always send. Under `--twin` every send of a split process is
+   compared with its copy's.
+
+Tested here: the BPF object builds; `demo/test_agentbox_twin.sh` runs the
+real hook functions of `agentbox.c` against real BPF maps (no LSM programs) and
+checks that a SECRET label makes the split, that a matched connect leaves one
+pass with the right thread and destination, and that an unlabelled file does
+nothing (4/4). End to end on a BPF-LSM kernel (Ubuntu 24.04, kernel 6.8,
+i5-4460), `sudo demo/e2e_agentbox_twin.sh`, 9/9 as expected, key never reached
+the server:
+
+| Case | Result | Kernel R1 deny | Twin pass used | Twin deny |
+|---|---|---|---|---|
+| no `--twin`: read key, download guide | deny (over-taint) | 1 | 0 | 0 |
+| `--twin`: read key, download guide | allow | 0 | 1 | 0 |
+| `--twin`: random request id | allow | 0 | 1 | 0 |
+| `--twin`: key in POST body | deny | 0 | 1 | 1 |
+| `--twin`: key in header | deny | 0 | 1 | 1 |
+| `--twin`: one hex digit of a hash of the key | deny | 0 | 1 | 1 |
+| `--twin`: staged file sent by a later process | deny | 0 | 1 | 1 |
+| `--twin`: fixed text written while tainted, sent later | allow | 0 | 1 | 0 |
+| `--twin`: `cat key \| sender` (kernel pipe taint) | deny | 0 | 0 | 1 |
 
 ## Harness twin vs OS twin
 
@@ -102,7 +162,7 @@ make every TLS step a (fail-safe) false positive.
 | Unit | a whole bash step, re-run from the start | one process, forked at the secret read |
 | Shared prefix | none: R and T run everything twice | everything before the read |
 | Isolation | overlays + network namespaces + broker | ptrace: T's writes shadowed, its I/O answered from R |
-| Nondeterminism | noise filter (`--noise`), a second real run | randomness replicated at `getrandom` |
+| Nondeterminism | noise filter (`--noise`), a second real run | replicated: `getrandom`, clock, `rdtsc`, pid, address layout |
 | TLS | terminated by the broker with a session CA | compared as ciphertext, thanks to replicated randomness |
-| Process trees, threads | yes | no (cut off) |
+| Process trees, threads | yes | yes (paired by fork order; pipe readers split at the read) |
 | Needs | root, BPF LSM, netns | nothing (unprivileged ptrace) |

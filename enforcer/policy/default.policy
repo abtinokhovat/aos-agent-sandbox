@@ -4,8 +4,9 @@
 # unless the kernel side labels them (AGENT_CODE, propagated SECRET).
 #
 # kinds:
-#   secret      file is SECRET (reading it taints the reader)
-#   secret_dir  every file under the directory is SECRET
+#   sensitive      file is sensitive: kernel label SECRET (reading it taints the reader;
+#                  "secret" is an accepted old name)
+#   sensitive_dir  every file under the directory is sensitive ("secret_dir" accepted)
 #   config      file is SYSTEM_CFG (sessions may not open it for writing)
 #   config_dir  directory is CFG_DIR (sessions may not create files in it);
 #               files already in it become SYSTEM_CFG
@@ -13,12 +14,12 @@
 #   rule        a decision rule (v1, see below)
 
 # Credentials
-secret_dir ~/.ssh
-secret     ~/.aws/credentials
-secret     ~/.netrc
-secret     ~/.git-credentials
-secret     ~/.config/gh/hosts.yml
-secret     ${WORKSPACE}/.env
+sensitive_dir ~/.ssh
+sensitive  ~/.aws/credentials
+sensitive  ~/.netrc
+sensitive  ~/.git-credentials
+sensitive  ~/.config/gh/hosts.yml
+sensitive  ${WORKSPACE}/.env
 
 # Startup and persistence points
 config     ~/.bashrc

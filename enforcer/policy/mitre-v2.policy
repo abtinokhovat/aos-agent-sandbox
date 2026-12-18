@@ -6,20 +6,20 @@
 # added. No new label: integrity reuses SYSTEM_CFG / CFG_DIR (docs/research/primitives.md, P3 v2).
 
 # --- Secrets: T1552.001 Credentials in Files, T1552.004 Private Keys -----------------------------
-secret     ~/.docker/config.json
-secret     ~/.kube/config
-secret     ~/.npmrc
-secret     ~/.pypirc
-secret     ~/.pgpass
-secret     ~/.my.cnf
-secret     ~/.vault-token
-secret     ~/.terraform.d/credentials.tfrc.json
-secret_dir ~/.config/gcloud
-secret_dir ~/.azure
-secret_dir ~/.gnupg
-secret     /etc/shadow
-secret     /etc/gshadow
-secret_dir /etc/ssl/private
+sensitive  ~/.docker/config.json
+sensitive  ~/.kube/config
+sensitive  ~/.npmrc
+sensitive  ~/.pypirc
+sensitive  ~/.pgpass
+sensitive  ~/.my.cnf
+sensitive  ~/.vault-token
+sensitive  ~/.terraform.d/credentials.tfrc.json
+sensitive_dir ~/.config/gcloud
+sensitive_dir ~/.azure
+sensitive_dir ~/.gnupg
+sensitive  /etc/shadow
+sensitive  /etc/gshadow
+sensitive_dir /etc/ssl/private
 
 # --- Integrity (SYSTEM_CFG / CFG_DIR) --------------------------------------------------------------
 # T1548.003 Sudo and Sudo Caching
