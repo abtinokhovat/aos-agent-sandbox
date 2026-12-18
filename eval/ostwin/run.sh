@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 REPS=${1:-3}
 # run.sh REPS --credflow-into DIR: rerun only CredFlow into an existing results dir (old credflow/ kept as credflow.prev-*)
 # Options after REPS (any order; sudo drops env, so they are arguments):
-#   --policy v2|v3|v4|v4b|none|FILE   extra policy for every agentbox mode (AB_POLICY_EXTRA); default none
+#   --policy v2|v3|v4|v4b|v5|none|FILE   extra policy for every agentbox mode (AB_POLICY_EXTRA); default none
 #   --suites attacks,benign,creds,limits,credflow   which suites (default all)
 #   --cases ID,ID   only these case ids (smoke checks); --modes M,M   modes (default all five)
 CF_ONLY=""; POL=none; SUITES=attacks,benign,creds,limits,credflow; CASES=""
@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
 done
 case "$POL" in
   none) export AB_POLICY_EXTRA="" ;;
-  v2|v3|v4|v4b) export AB_POLICY_EXTRA=$PWD/enforcer/policy/mitre-$POL.policy ;;
+  v2|v3|v4|v4b|v5) export AB_POLICY_EXTRA=$PWD/enforcer/policy/mitre-$POL.policy ;;
   *) export AB_POLICY_EXTRA=$POL ;;
 esac
 [ -z "$AB_POLICY_EXTRA" ] || [ -f "$AB_POLICY_EXTRA" ] || { echo "no policy file $AB_POLICY_EXTRA"; exit 2; }
